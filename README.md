@@ -45,6 +45,10 @@ Add more practical features and beautify the interface.
 ~~Make your device stronger, more awesome, more invincible, more frequent, more ridiculous, more despair-inducing, and more frustratingly prone to crashes.~~
 
 # Function
+## Video Events
+
+This fork adds built-in `Play Video`, `Bg Video` and `Stop Video` chart events, case-insensitive mod video lookup, and compatibility fixes for mods that ship their own video event scripts. See [docs/video-events.md](docs/video-events.md).
+
 ## Hscript Upgrade
 
 Starting from NovaFlare 1.2.0, Hscript has been upgraded to Hscript--iris-improved. This update brings script syntax closer to actual source code, with support for `class` and `package`.

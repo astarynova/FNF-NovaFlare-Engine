@@ -109,6 +109,18 @@ class ChartingState extends MusicBeatState
 			"Value 1: Sound file name\nValue 2: Volume (Default: 1), ranges from 0 to 1"
 		],
 		[
+			'Play Video',
+			"Plays a video over the HUD during the song.\nValue 1: Video file name (in videos/ or mod's videos/ folder)\nValue 2: Optional: volume (0-1), loop, skip, bg/hud, false = behind HUD"
+		],
+		[
+			'Bg Video',
+			"Plays a video behind the characters while notes stay visible.\nValue 1: Video file name (in videos/ or mod's videos/ folder)\nValue 2: Optional: volume (0-1), loop, skip, bg/hud, true = over HUD"
+		],
+		[
+			'Stop Video',
+			"Stops the current video event.\nLeave both values blank."
+		],
+		[
 			'Key change(more key)',
 			"Changes the visible key count during gameplay.\nValue 1: Number of keys to display (e.g., 10 for 10K)\nValue 2: Transition time in seconds (Default: 1s)"
 		]

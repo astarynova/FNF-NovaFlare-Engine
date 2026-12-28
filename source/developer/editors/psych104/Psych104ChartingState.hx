@@ -104,7 +104,10 @@ class Psych104ChartingState extends MusicBeatState implements PsychUIEventHandle
 		['Change Character', "Value 1: Character to change (Dad, BF, GF)\nValue 2: New character's name"],
 		['Change Scroll Speed', "Value 1: Scroll Speed Multiplier (1 is default)\nValue 2: Time it takes to change fully in seconds."],
 		['Set Property', "Value 1: Variable name\nValue 2: New value"],
-		['Play Sound', "Value 1: Sound file name\nValue 2: Volume (Default: 1), ranges from 0 to 1"]
+		['Play Sound', "Value 1: Sound file name\nValue 2: Volume (Default: 1), ranges from 0 to 1"],
+		['Play Video', "Plays a video over the HUD during the song.\nValue 1: Video file name (in videos/ or mod's videos/ folder)\nValue 2: Optional: volume (0-1), loop, skip, bg/hud, false = behind HUD"],
+		['Bg Video', "Plays a video behind the characters while notes stay visible.\nValue 1: Video file name (in videos/ or mod's videos/ folder)\nValue 2: Optional: volume (0-1), loop, skip, bg/hud, true = over HUD"],
+		['Stop Video', "Stops the current video event.\nLeave both values blank."]
 	];
 	
 	public static var keysArray:Array<FlxKey> = [ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, ZERO]; // Used for Vortex Editor

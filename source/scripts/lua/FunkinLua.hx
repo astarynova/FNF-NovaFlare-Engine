@@ -1616,11 +1616,8 @@ class FunkinLua
 				#if VIDEOS_ALLOWED
 				if (FileSystem.exists(Paths.video(videoFile)))
 				{
-					if (game.videoCutscene != null)
-					{
-						game.remove(game.videoCutscene);
-						game.videoCutscene.destroy();
-					}
+					// PlayState.startVideo stops the previous cutscene, including
+					// backdrops owned by the built-in video events.
 					game.videoCutscene = game.startVideo(videoFile, forMidSong, canSkip, shouldLoop, playOnLoad);
 					return true;
 				}

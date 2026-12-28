@@ -56,6 +56,7 @@ import games.backend.Section;
 import games.backend.Rating;
 import games.backend.Replay;
 import games.backend.TimingSystem;
+import games.backend.VideoEvents;
 #if (VIDEOS_ALLOWED && hxvlc)
 import games.backend.GameplayVideoPause;
 #end
@@ -1164,10 +1165,60 @@ class PlayState extends MusicBeatState
 	#if (VIDEOS_ALLOWED && hxvlc)
 	private var pausedVideos:GameplayVideoPause = new GameplayVideoPause();
 	#end
+	#if VIDEOS_ALLOWED
+	private var managedEventVideo:VideoSprite = null;
+	private var managedEventVideoBackdrop:FlxSprite = null;
+	#end
+
+	/**
+	 * Stops the active video cutscene. Any video owned by the built-in video
+	 * events is also stopped and its backdrop removed.
+	 */
+	public function stopVideo(?stopCutscene:Bool = true):Void
+	{
+		#if VIDEOS_ALLOWED
+		if (managedEventVideo != null)
+		{
+			var eventVideo:VideoSprite = managedEventVideo;
+			managedEventVideo = null;
+			eventVideo.finishCallback = null;
+			eventVideo.onSkip = null;
+			if (members.contains(eventVideo))
+				remove(eventVideo);
+			eventVideo.destroy();
+			if (videoCutscene == eventVideo)
+				videoCutscene = null;
+		}
+
+		if (managedEventVideoBackdrop != null)
+		{
+			final backdrop:FlxSprite = managedEventVideoBackdrop;
+			managedEventVideoBackdrop = null;
+			if (members.contains(backdrop))
+				remove(backdrop);
+			backdrop.destroy();
+		}
+
+		if (stopCutscene && videoCutscene != null)
+		{
+			final current:VideoSprite = videoCutscene;
+			videoCutscene = null;
+			current.finishCallback = null;
+			current.onSkip = null;
+			if (members.contains(current))
+				remove(current);
+			current.destroy();
+		}
+		#end
+	}
 
 	public function startVideo(name:String, forMidSong:Bool = false, canSkip:Bool = true, loop:Bool = false, playOnLoad:Bool = true)
 	{
 		#if VIDEOS_ALLOWED
+		// Only one PlayState video plays at a time. This also tears down the
+		// backdrop and references owned by built-in video events.
+		stopVideo(true);
+
 		inCutscene = !forMidSong;
 		canPause = forMidSong;
 
@@ -1183,7 +1234,10 @@ class PlayState extends MusicBeatState
 
 		if (foundFile)
 		{
-			videoCutscene = new VideoSprite(fileName, forMidSong, canSkip, loop);
+			final video:VideoSprite = new VideoSprite(fileName, forMidSong, canSkip, loop);
+			videoCutscene = video;
+			if (forMidSong && video.videoSprite != null && video.videoSprite.bitmap != null)
+				video.videoSprite.bitmap.rate = playbackRate;
 
 			// Finish callback
 			if (!forMidSong)
@@ -1195,7 +1249,10 @@ class PlayState extends MusicBeatState
 						moveCameraSection();
 						FlxG.camera.snapToTarget();
 					}
-					videoCutscene = null;
+					if (members.contains(video))
+						remove(video);
+					if (videoCutscene == video)
+						videoCutscene = null;
 					new FlxTimer().start(0.00001, function(tmr:FlxTimer)
 					{
 						canPause = true;
@@ -1203,14 +1260,28 @@ class PlayState extends MusicBeatState
 						startAndEnd();
 					}, 1);
 				}
-				videoCutscene.finishCallback = onVideoEnd;
-				videoCutscene.onSkip = onVideoEnd;
+				video.finishCallback = onVideoEnd;
+				video.onSkip = onVideoEnd;
 			}
-			add(videoCutscene);
+			else
+			{
+				// Mid-song videos created by Lua/HScript must not leave a dead
+				// reference behind for onPause/onResume callbacks.
+				final clearMidSongVideo:Void->Void = function()
+				{
+					if (members.contains(video))
+						remove(video);
+					if (videoCutscene == video)
+						videoCutscene = null;
+				};
+				video.finishCallback = clearMidSongVideo;
+				video.onSkip = clearMidSongVideo;
+			}
+			add(video);
 
 			if (playOnLoad)
-				videoCutscene.videoSprite.play();
-			return videoCutscene;
+				video.play();
+			return video;
 		}
 		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
 		else
@@ -1225,6 +1296,89 @@ class PlayState extends MusicBeatState
 		#end
 		return null;
 	}
+
+	#if VIDEOS_ALLOWED
+	/**
+	 * Plays a mid-song video event. Overlay videos cover the stage and HUD;
+	 * background videos render behind the characters while notes stay visible.
+	 */
+	public function playVideoEvent(videoName:String, value2:String, eventName:String):Bool
+	{
+		if (videoName == null || videoName.trim().length == 0)
+		{
+			#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
+			addTextToDebug('Video event "' + eventName + '": missing video name in Value 1', FlxColor.RED);
+			#end
+			return false;
+		}
+
+		final options = VideoEvents.parse(eventName, value2);
+		final video:VideoSprite = startVideo(videoName, true, options.skip, options.loop, true);
+		if (video == null)
+			return false;
+
+		managedEventVideo = video;
+		if (options.mode == VideoEvents.BACKGROUND)
+		{
+			if (members.contains(video))
+				remove(video);
+			video.cameras = [camGame];
+			// Above stage backgrounds, below Girlfriend/Dad/Boyfriend and the HUD.
+			var insertPos:Int = -1;
+			for (group in [gfGroup, dadGroup, boyfriendGroup])
+			{
+				final index:Int = members.indexOf(group);
+				if (index >= 0 && (insertPos < 0 || index < insertPos))
+					insertPos = index;
+			}
+			insert(insertPos < 0 ? members.length : insertPos, video);
+		}
+		else
+		{
+			final backdrop:FlxSprite = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+			backdrop.scale.set(FlxG.width + 100, FlxG.height + 100);
+			backdrop.screenCenter();
+			backdrop.scrollFactor.set();
+			backdrop.cameras = [camHUD];
+			add(backdrop);
+			managedEventVideoBackdrop = backdrop;
+
+			if (members.contains(video))
+				remove(video);
+			video.cameras = [camHUD];
+			add(video);
+		}
+
+		if (video.videoSprite != null && video.videoSprite.bitmap != null)
+			video.videoSprite.bitmap.volumeAdjust = options.volume;
+
+		function onVideoFinished()
+		{
+			if (managedEventVideo != video)
+				return;
+
+			managedEventVideo = null;
+			if (videoCutscene == video)
+				videoCutscene = null;
+
+			if (managedEventVideoBackdrop != null)
+			{
+				final oldBackdrop:FlxSprite = managedEventVideoBackdrop;
+				managedEventVideoBackdrop = null;
+				if (members.contains(oldBackdrop))
+					remove(oldBackdrop);
+				oldBackdrop.destroy();
+			}
+
+			if (members.contains(video))
+				remove(video);
+		}
+		video.finishCallback = onVideoFinished;
+		if (options.skip)
+			video.onSkip = onVideoFinished;
+		return true;
+	}
+	#end
 
 	function startAndEnd()
 	{
@@ -3134,10 +3288,7 @@ class PlayState extends MusicBeatState
 				vocals.stop();
 				opponentVocals.stop();
 				FlxG.sound.music.stop();
-				if (videoCutscene != null)
-				{
-					videoCutscene.pause();
-				};
+				stopVideo(true);
 
 				persistentUpdate = false;
 				persistentDraw = false;
@@ -3146,10 +3297,6 @@ class PlayState extends MusicBeatState
 				#if LUA_ALLOWED
 				modchartTimers.clear();
 				modchartTweens.clear();
-				#end
-
-				#if VIDEOS_ALLOWED
-				// i assume it's better removing the thing on gameover
 				#end
 
 				openSubState(new GameOverSubstate());
@@ -3166,6 +3313,101 @@ class PlayState extends MusicBeatState
 			}
 		}
 		return false;
+	}
+
+	function hasScriptVideoHandler(eventName:String):Bool
+	{
+		final normalizedEvent:String = VideoEvents.normalizeEventName(eventName);
+		if (normalizedEvent.length == 0)
+			return false;
+		final rawEvent:String = eventName.trim().toLowerCase();
+
+		#if LUA_ALLOWED
+		if (luaArray != null)
+		{
+			for (script in luaArray)
+			{
+				if (script == null || script.closed || script.lua == null || script.scriptName == null)
+					continue;
+				if (isVideoEventHandlerFile(haxe.io.Path.withoutDirectory(script.scriptName), normalizedEvent))
+					return true;
+				#if sys
+				if (FileSystem.exists(script.scriptName))
+				{
+					try
+					{
+						if (scriptMentionsVideoEvent(File.getContent(script.scriptName), rawEvent))
+							return true;
+					}
+					catch (_:Dynamic) {}
+				}
+				#end
+			}
+		}
+		#end
+
+		#if HSCRIPT_ALLOWED
+		if (hscriptArray != null)
+		{
+			for (script in hscriptArray)
+			{
+				if (script == null || !script.active)
+					continue;
+				var path:String = script.filePath;
+				if (path == null)
+					path = script.origin;
+				if (path == null)
+					continue;
+				if (isVideoEventHandlerFile(haxe.io.Path.withoutDirectory(path), normalizedEvent))
+					return true;
+				@:privateAccess
+				if (scriptMentionsVideoEvent(script.scriptCode, rawEvent))
+					return true;
+			}
+		}
+		#end
+
+		return false;
+	}
+
+	static function scriptMentionsVideoEvent(source:String, rawEvent:String):Bool
+	{
+		if (source == null || rawEvent.length == 0)
+			return false;
+		var lower:String = source.toLowerCase();
+		if (!lower.contains(rawEvent))
+			return false;
+		return lower.contains('startvideo') || lower.contains('flxvideo') || lower.contains('videosprite') || lower.contains('videocutscene');
+	}
+
+	static function isVideoEventHandlerFile(fileName:String, normalizedEvent:String):Bool
+	{
+		var baseName:String = VideoEvents.normalizeEventName(haxe.io.Path.withoutExtension(fileName));
+		if (baseName == normalizedEvent)
+			return true;
+		// Scripts such as PlayVideoEvent/PlayVideoHUD for a "Play Video" chart event.
+		if (baseName.contains(normalizedEvent) && baseName.contains('video'))
+			return true;
+		// Generic video managers (VideoSpriteHandler, videoEventHandler, ...).
+		return baseName.contains('video')
+			&& (baseName.contains('event') || baseName.contains('handler') || baseName.contains('manager') || baseName.contains('sprite'));
+	}
+
+	function handleVideoEvent(eventName:String, value1:String, value2:String):Void
+	{
+		if (endingSong || isDead)
+			return;
+		// Mods that ship a working event script (custom_events/Play Video.lua,
+		// scripts/PlayVideo.hx, ...) keep control, so video events never play twice.
+		if (hasScriptVideoHandler(eventName))
+			return;
+
+		#if VIDEOS_ALLOWED
+		if (VideoEvents.isStopEvent(eventName))
+			stopVideo(true);
+		else
+			playVideoEvent(value1, value2, eventName);
+		#end
 	}
 
 	public function checkEventNote()
@@ -3496,6 +3738,10 @@ class PlayState extends MusicBeatState
 				if (flValue2 == null)
 					flValue2 = 1;
 				FlxG.sound.play(Paths.sound(value1), flValue2);
+
+			default:
+				if (VideoEvents.eventMode(eventName) != null || VideoEvents.isStopEvent(eventName))
+					handleVideoEvent(eventName, value1, value2);
 		}
 
 		stagesFunc(function(stage:BaseStage) stage.eventCalled(eventName, value1, value2, flValue1, flValue2, strumTime));
@@ -3577,6 +3823,7 @@ class PlayState extends MusicBeatState
 		developer.diagnostics.FrameTimeline.markSongBoundary(true);
 		#end
 		updateTime = false;
+		stopVideo(true);
 		#if (windows && cpp && novaflare_transition_trace)
 		var pauseVocalsBegin = developer.diagnostics.FrameTimeline.beginTransitionPhase();
 		#end
@@ -3653,6 +3900,7 @@ class PlayState extends MusicBeatState
 		timeTxt.visible = false;
 		canPause = false;
 		endingSong = true;
+		stopVideo(true);
 		GABridge.sendProgression("Complete", "song", SONG.song.toLowerCase(), Difficulty.getString(), songScore, (isStoryMode ? 1 : 0));
 		camZooming = false;
 		inCutscene = false;
@@ -5296,6 +5544,7 @@ class PlayState extends MusicBeatState
 		FunkinLua.customFunctions.clear();
 		#end
 
+		stopVideo(true);
 		stagesFunc(function(stage:BaseStage) stage.destroy());
 		destroyUnspawnedNotes();
 

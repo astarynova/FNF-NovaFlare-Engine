@@ -33,6 +33,12 @@ class InitScriptData {
         Iris.proxyImports.set("VideoHandler", VideoHandler);
         Iris.proxyImports.set("hxcodec.VideoHandler", VideoHandler);
         Iris.proxyImports.set("hxcodec.flixel.FlxVideo", FlxVideo);
+        #if hxvlc
+        Iris.proxyImports.set("hxvlc.flixel.FlxVideo", hxvlc.flixel.FlxVideo);
+        Iris.proxyImports.set("hxvlc.flixel.FlxVideoSprite", hxvlc.flixel.FlxVideoSprite);
+        #end
+        Iris.proxyImports.set("objects.VideoSprite", general.objects.VideoSprite);
+        Iris.proxyImports.set("VideoSprite", general.objects.VideoSprite);
 
 
         //-------------------- PSYCH v0.7.3? --------------------\\

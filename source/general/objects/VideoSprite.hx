@@ -194,6 +194,12 @@ class VideoSprite extends FlxSpriteGroup
 		skipSprite.alpha = FlxMath.remapToRange(skipSprite.amount, 0.025, 1, 0, 1);
 	}
 
+	public function play()
+	{
+		if (videoSprite != null)
+			videoSprite.play();
+	}
+
 	public function resume()
 	{
 		if (videoSprite != null)

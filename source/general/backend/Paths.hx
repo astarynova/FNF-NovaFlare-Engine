@@ -378,16 +378,129 @@ class Paths
 		return getPath('$key.lua', TEXT, library);
 	}
 
+	static public var VIDEO_EXTENSIONS:Array<String> = ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'avi'];
+
+	static function hasVideoExtension(name:String):Bool
+	{
+		if (name == null)
+			return false;
+		var lower:String = name.toLowerCase();
+		for (ext in VIDEO_EXTENSIONS)
+			if (lower.endsWith('.' + ext))
+				return true;
+		return false;
+	}
+
+	/**
+	 * Finds a video in the loaded mod, global mods, `mods/videos/`,
+	 * `assets/shared/videos/` or `assets/videos/`.
+	 *
+	 * The name may include an extension or omit it, and may still carry a
+	 * `videos/`, `assets/videos/` or `mods/` prefix copied from another engine.
+	 * Returns `null` when no matching file exists.
+	 */
+	static public function resolveVideo(key:String):Null<String>
+	{
+		if (key == null)
+			return null;
+
+		var raw:String = key.trim();
+		if (raw.length >= 2
+			&& ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))))
+			raw = raw.substr(1, raw.length - 2).trim();
+		if (raw.length == 0)
+			return null;
+
+		#if sys
+		if (FileSystem.exists(raw) && !FileSystem.isDirectory(raw))
+			return trackedPath(raw);
+		#end
+
+		var name:String = raw.replace('\\', '/');
+		if (name.startsWith('mods/'))
+		{
+			#if sys
+			if (FileSystem.exists(name) && !FileSystem.isDirectory(name))
+				return trackedPath(name);
+			#end
+		}
+
+		while (name.startsWith('./'))
+			name = name.substr(2);
+
+		if (name.startsWith('assets/shared/videos/'))
+			name = name.substr('assets/shared/videos/'.length);
+		else if (name.startsWith('assets/videos/'))
+			name = name.substr('assets/videos/'.length);
+		else if (name.startsWith('videos/'))
+			name = name.substr('videos/'.length);
+
+		if (name.length == 0)
+			return null;
+
+		#if sys
+		if (FileSystem.exists(name) && !FileSystem.isDirectory(name))
+			return trackedPath(name);
+		#end
+
+		var candidates:Array<String> = [];
+		if (hasVideoExtension(name))
+			candidates.push(name);
+		else
+		{
+			for (ext in VIDEO_EXTENSIONS)
+				candidates.push(name + '.' + ext);
+		}
+
+		for (candidate in candidates)
+		{
+			var relative:String = 'videos/' + candidate;
+
+			#if (sys && !windows)
+			var insensitive:String = resolveCaseInsensitiveModFile(relative);
+			if (insensitive != null && !FileSystem.isDirectory(insensitive))
+				return trackedPath(insensitive);
+			#end
+
+			#if MODS_ALLOWED
+			var modded:String = modFolders(relative);
+			if (FileSystem.exists(modded) && !FileSystem.isDirectory(modded))
+				return trackedPath(modded);
+			#end
+
+			var assetPath:String = 'assets/videos/' + candidate;
+			#if sys
+			if (FileSystem.exists(assetPath) && !FileSystem.isDirectory(assetPath))
+				return trackedPath(assetPath);
+			#end
+
+			#if (sys && !windows)
+			var fsAsset:String = resolveCaseInsensitiveChild('assets', 'videos/' + candidate);
+			if (fsAsset != null && !FileSystem.isDirectory(fsAsset))
+				return trackedPath(fsAsset);
+			#end
+
+			if (Assets.exists(assetPath))
+				return trackedPath(assetPath);
+
+			#if (sys && !windows)
+			var matchedAsset:String = resolveCaseInsensitiveAssetId(assetPath, AssetType.BINARY);
+			if (Assets.exists(matchedAsset))
+				return trackedPath(matchedAsset);
+			#end
+		}
+
+		return null;
+	}
+
 	static public function video(key:String)
 	{
-		#if MODS_ALLOWED
-		var file:String = modsVideo(key);
-		if (FileSystem.exists(file))
-		{
-			return file;
-		}
-		#end
-		return trackedPath('assets/videos/$key.$VIDEO_EXT');
+		var resolved:String = resolveVideo(key);
+		if (resolved != null)
+			return resolved;
+
+		var fallback:String = key == null ? '' : key.trim();
+		return trackedPath(hasVideoExtension(fallback) ? 'assets/videos/$fallback' : 'assets/videos/$fallback.$VIDEO_EXT');
 	}
 
 	static public function sound(key:String, ?library:String, ?threadLoad:Bool):Sound
