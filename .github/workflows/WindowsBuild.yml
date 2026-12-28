@@ -11,6 +11,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: write
+
 jobs:
   Windows:
     runs-on: windows-latest
@@ -108,8 +111,23 @@ jobs:
 
       - name: Upload Artifact
         if: ${{ success() }}
+        continue-on-error: true
         uses: actions/upload-artifact@main
         with:
           name: windowsBuild
           path: export\release\windows\bin\windows.zip
           if-no-files-found: error
+
+      - name: Publish Windows build as Release asset
+        if: ${{ success() && github.event_name == 'workflow_dispatch' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = "${{ github.repository }}"
+          $tag = "windows-build-${{ github.run_number }}"
+          gh release view $tag --repo $repo 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $repo --target "${{ github.sha }}" --title "Windows build #${{ github.run_number }}" --notes "Automated Windows build of commit ${{ github.sha }}." --prerelease
+          }
+          gh release upload $tag "export\release\windows\bin\windows.zip" --repo $repo --clobber
