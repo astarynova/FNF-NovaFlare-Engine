@@ -50,6 +50,7 @@ import games.objects.StrumNote.StrumBoundaries;
 
 import games.backend.Highscore;
 import games.backend.MultiplayerCharacters;
+import games.backend.MultiplayerCharacters.MultiplayerCharacterEntry;
 import games.backend.StageData;
 import games.backend.WeekData;
 import games.backend.Song;
@@ -628,22 +629,35 @@ class PlayState extends MusicBeatState
 			startCharacterScripts(gf.curCharacter);
 		}
 
+		var multiplayerCharacter:MultiplayerCharacterEntry = null;
+		if (!PlayState.isStoryMode)
+			multiplayerCharacter = MultiplayerCharacters.getSelectedEntry();
+		final customOnOpponent:Bool = multiplayerCharacter != null && ClientPrefs.data.playOpponent;
+		var customLoaded:Bool = false;
+
 		dad = new Character(0, 0, SONG.player2);
+		if (customOnOpponent)
+		{
+			customLoaded = dad.loadMultiplayerCharacter(multiplayerCharacter, true);
+			if (!customLoaded)
+				dad.changeCharacter(SONG.player2);
+		}
 		startCharacterPos(dad, true);
 		dadGroup.add(dad);
 		startCharacterScripts(dad.curCharacter);
 
 		boyfriend = new Character(0, 0, SONG.player1, true);
-		if (!PlayState.isStoryMode)
+		if (multiplayerCharacter != null && !customOnOpponent)
 		{
-			// Freeplay lets the player pick a UMM multiplayer character as their player.
-			var multiplayerCharacter = MultiplayerCharacters.getSelectedEntry();
-			if (multiplayerCharacter != null && !boyfriend.loadMultiplayerCharacter(multiplayerCharacter))
+			customLoaded = boyfriend.loadMultiplayerCharacter(multiplayerCharacter, false);
+			if (!customLoaded)
 				boyfriend.changeCharacter(SONG.player1);
 		}
 		startCharacterPos(boyfriend);
 		boyfriendGroup.add(boyfriend);
 		startCharacterScripts(boyfriend.curCharacter);
+		if (customLoaded)
+			startMultiplayerCharacterScripts(multiplayerCharacter, customOnOpponent);
 
 		var camPos:FlxPoint = FlxPoint.get(girlfriendCameraOffset[0], girlfriendCameraOffset[1]);
 		if (gf != null)
@@ -719,6 +733,8 @@ class PlayState extends MusicBeatState
 		add(iconP1);
 
 		iconP2 = new HealthIcon(dad.healthIcon, false);
+		if (dad.multiplayerIconPath != null)
+			iconP2.setCustomIcon(dad.multiplayerIconPath, dad.healthIcon);
 		iconP2.y = healthBar.y - 75;
 		iconP2.visible = !ClientPrefs.data.hideHud;
 		iconP2.alpha = ClientPrefs.data.healthBarAlpha;
@@ -1152,6 +1168,41 @@ class PlayState extends MusicBeatState
 
 		if (doPush) initHScript(scriptFile);
 		#end
+	}
+
+	/**
+	 * Loads the Lua/HScript files shipped inside a UMM multiplayer character
+	 * folder. `left.*` is used when the character is on the opponent side,
+	 * `right.*` when it is the player.
+	 */
+	function startMultiplayerCharacterScripts(entry:MultiplayerCharacterEntry, useLeft:Bool):Void
+	{
+		var scripts:Array<String> = MultiplayerCharacters.getSideScripts(entry, useLeft);
+		for (file in scripts)
+		{
+			var lower:String = file.toLowerCase();
+			#if LUA_ALLOWED
+			if (lower.endsWith('.lua'))
+			{
+				var already:Bool = false;
+				for (script in luaArray)
+				{
+					if (script != null && script.scriptName == file)
+					{
+						already = true;
+						break;
+					}
+				}
+				if (!already)
+					new FunkinLua(file);
+				continue;
+			}
+			#end
+			#if HSCRIPT_ALLOWED
+			if (lower.endsWith('.hx'))
+				initHScript(file);
+			#end
+		}
 	}
 
 	public function getLuaObject(tag:String, text:Bool = true):FlxSprite
@@ -2840,8 +2891,15 @@ class PlayState extends MusicBeatState
 
 		super.update(elapsed);
 
+		#if (VIDEOS_ALLOWED && hxvlc)
+		alignScriptVideos();
+		#end
+
 		setOnScripts('curDecStep', curDecStep);
 		setOnScripts('curDecBeat', curDecBeat);
+
+		if (generatedMusic && startedCountdown && !paused && !endingSong && !inCutscene && !isDead)
+			handleTauntKeys();
 
 		if (botplayTxt != null && botplayTxt.visible)
 		{
@@ -3484,6 +3542,71 @@ class PlayState extends MusicBeatState
 	}
 	#end
 
+	#if (VIDEOS_ALLOWED && hxvlc)
+	/**
+	 * Keeps mod-script videos (Psych-style FlxVideo added to the OpenFL display
+	 * list) scaled to fit the game screen and centered.
+	 */
+	function alignScriptVideos():Void
+	{
+		for (i in 0...FlxG.game.numChildren)
+		{
+			final child = FlxG.game.getChildAt(i);
+			if (child == null || !Std.isOfType(child, HxCodecVideo))
+				continue;
+			final scriptVideo:HxCodecVideo = cast child;
+			final videoBitmap = scriptVideo.bitmapData;
+			if (videoBitmap == null || videoBitmap.width <= 0 || videoBitmap.height <= 0)
+				continue;
+
+			final scale:Float = Math.min(FlxG.width / videoBitmap.width, FlxG.height / videoBitmap.height);
+			scriptVideo.scaleX = scale;
+			scriptVideo.scaleY = scale;
+			scriptVideo.x = (FlxG.width - videoBitmap.width * scale) * 0.5;
+			scriptVideo.y = (FlxG.height - videoBitmap.height * scale) * 0.5;
+		}
+	}
+	#end
+
+	function handleTauntKeys():Void
+	{
+		var number:Int = 0;
+		if (FlxG.keys.justPressed.ONE) number = 1;
+		else if (FlxG.keys.justPressed.TWO) number = 2;
+		else if (FlxG.keys.justPressed.THREE) number = 3;
+		else if (FlxG.keys.justPressed.FOUR) number = 4;
+		if (number > 0)
+			triggerTaunt(number);
+	}
+
+	/**
+	 * Plays the taunt of the boyfriend/dad character for key 1-4 and notifies
+	 * scripts with `onTaunt(number, 'boyfriend' | 'dad')`.
+	 */
+	public function triggerTaunt(number:Int, ?character:String = null):Void
+	{
+		if (number < 1 || number > 4)
+			return;
+		if (character == null || character == 'boyfriend')
+			triggerCharacterTaunt(boyfriend, 'boyfriend', number);
+		if (character == null || character == 'dad')
+			triggerCharacterTaunt(dad, 'dad', number);
+	}
+
+	function triggerCharacterTaunt(char:Character, side:String, number:Int):Void
+	{
+		if (char == null || char.taunts == null || char.taunts.length < number)
+			return;
+
+		var anim:String = char.taunts[number - 1];
+		if (anim != null && anim.length > 0 && char.hasAnimation(anim))
+		{
+			char.playAnim(anim, true);
+			char.specialAnim = true;
+		}
+		callOnScripts('onTaunt', [number, side]);
+	}
+
 	public function checkEventNote()
 	{
 		while (eventNotes.length > 0)
@@ -3676,7 +3799,11 @@ class PlayState extends MusicBeatState
 				switch (charType)
 				{
 					case 0:
-						if (boyfriend.curCharacter != value2)
+						if (boyfriend.multiplayerName != null && boyfriend.multiplayerName.length > 0)
+						{
+							// Keep the selected UMM player character.
+						}
+						else if (boyfriend.curCharacter != value2)
 						{
 							var oldBoyfriend = boyfriend;
 							if (!boyfriendMap.exists(value2))
@@ -3699,7 +3826,11 @@ class PlayState extends MusicBeatState
 						setOnScripts('boyfriendName', boyfriend.curCharacter);
 
 					case 1:
-						if (dad.curCharacter != value2)
+						if (dad.multiplayerName != null && dad.multiplayerName.length > 0)
+						{
+							// Keep the selected UMM character on the opponent side.
+						}
+						else if (dad.curCharacter != value2)
 						{
 							var oldDad = dad;
 							if (!dadMap.exists(value2))

@@ -86,6 +86,8 @@ class Character extends FlxSprite
 	public var multiplayerName:String = '';
 	/** Absolute path of the multiplayer folder's healthicon.png, when it has one. */
 	public var multiplayerIconPath:String = null;
+	/** Taunt animation names for keys 1-4 (UMM character JSON `taunts`). */
+	public var taunts:Array<String> = [];
 
 	// Used on Character Editor
 	public var imageFile:String = '';
@@ -117,6 +119,11 @@ class Character extends FlxSprite
 
 	public function changeCharacter(character:String)
 	{
+		// UMM multiplayer characters stay for the whole song; chart events and
+		// scripts must not replace them.
+		if (multiplayerName != null && multiplayerName.length > 0)
+			return;
+
 		animationsArray = [];
 		animOffsets = [];
 		curCharacter = character;
@@ -215,6 +222,14 @@ class Character extends FlxSprite
 		originalFlipX = (json.flip_x == true);
 		editorIsPlayer = json._editor_isPlayer;
 
+		taunts = [];
+		if (json.taunts != null && Std.isOfType(json.taunts, Array))
+		{
+			final rawTaunts:Array<Dynamic> = cast json.taunts;
+			for (taunt in rawTaunts)
+				taunts.push(taunt == null ? '' : '' + taunt);
+		}
+
 		// antialiasing
 		noAntialiasing = (json.no_antialiasing == true);
 		antialiasing = ClientPrefs.data.antialiasing ? !noAntialiasing : false;
@@ -267,12 +282,12 @@ class Character extends FlxSprite
 	 * otherwise the character JSON's `image` is resolved like a normal character.
 	 * Returns false when the character could not be loaded.
 	 */
-	public function loadMultiplayerCharacter(entry:MultiplayerCharacterEntry):Bool
+	public function loadMultiplayerCharacter(entry:MultiplayerCharacterEntry, ?useLeft:Bool = false):Bool
 	{
-		if (entry == null || entry.data == null)
+		var json:Dynamic = MultiplayerCharacters.getEntryData(entry, useLeft);
+		if (entry == null || json == null)
 			return false;
 
-		var json:Dynamic = entry.data;
 		if (json.position == null) json.position = [0, 0];
 		if (json.camera_position == null) json.camera_position = [0, 0];
 		if (json.healthicon == null) json.healthicon = 'face';
@@ -282,6 +297,10 @@ class Character extends FlxSprite
 		if (json.no_antialiasing == null) json.no_antialiasing = false;
 		if (json.animations == null) json.animations = [];
 
+		multiplayerName = '';
+		multiplayerIconPath = null;
+		taunts = [];
+		idleSuffix = '';
 		isAnimateAtlas = false;
 		missingCharacter = false;
 		animationsArray = [];

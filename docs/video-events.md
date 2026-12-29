@@ -33,7 +33,7 @@ Examples:
 | `cutscene.mp4` | `bg, 0.5` | Plays behind the characters at half volume. |
 | `loop` | `bg, loop, mute` | Loops a muted background video until stopped. |
 
-Video events pause with the pause menu and stop automatically on Game Over, song end, restart, or `Stop Video`.
+Video events pause with the pause menu and stop automatically on Game Over, song end, restart, or `Stop Video`. Built-in videos are scaled to fit the game screen and centered, and videos started by Psych-style scripts (`FlxVideo`) are kept scaled to the screen too.
 
 ## Mod compatibility
 

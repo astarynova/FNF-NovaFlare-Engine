@@ -10,8 +10,10 @@ typedef MultiplayerCharacterEntry =
 	var imagePath:Null<String>;
 	var xmlPath:Null<String>;
 	var iconPath:Null<String>;
-	var jsonPath:String;
-	var data:Dynamic;
+	var rightJsonPath:Null<String>;
+	var leftJsonPath:Null<String>;
+	var rightData:Dynamic;
+	var leftData:Dynamic;
 }
 
 /**
@@ -115,6 +117,96 @@ class MultiplayerCharacters
 		return selected;
 	}
 
+	/**
+	 * Returns the JSON data for one side of a character, falling back to the
+	 * other side's JSON when the requested one is missing.
+	 */
+	public static function getEntryData(entry:MultiplayerCharacterEntry, useLeft:Bool):Dynamic
+	{
+		if (entry == null)
+			return null;
+		var primary:Dynamic = useLeft ? entry.leftData : entry.rightData;
+		if (primary != null)
+			return primary;
+		return useLeft ? entry.rightData : entry.leftData;
+	}
+
+	/**
+	 * Lua/HScript files in a character folder that belong to one side.
+	 * `<side>.lua` / `<side>.hx` and `character.*` run first, then any other
+	 * script in the folder except the other side's `<other>.lua` / `<other>.hx`.
+	 */
+	public static function getSideScripts(entry:MultiplayerCharacterEntry, useLeft:Bool):Array<String>
+	{
+		var result:Array<String> = [];
+		#if (sys && MODS_ALLOWED)
+		if (entry == null || entry.folder == null)
+			return result;
+
+		var side:String = useLeft ? 'left' : 'right';
+		var other:String = useLeft ? 'right' : 'left';
+		var sideScripts:Array<String> = [];
+		var otherScripts:Array<String> = [];
+
+		var dirs:Array<String> = [entry.folder];
+		var scriptsDir:Null<String> = resolveChildDir(entry.folder, 'scripts');
+		if (scriptsDir != null)
+			dirs.push(scriptsDir);
+
+		for (dir in dirs)
+		{
+			var files:Array<String> = [];
+			try
+			{
+				files = FileSystem.readDirectory(dir);
+			}
+			catch (e:Dynamic)
+			{
+				files = [];
+			}
+			ArraySort.sort(files, function(a:String, b:String):Int
+			{
+				var al:String = a.toLowerCase();
+				var bl:String = b.toLowerCase();
+				if (al < bl)
+					return -1;
+				if (al > bl)
+					return 1;
+				return 0;
+			});
+
+			for (file in files)
+			{
+				var lowerFile:String = file.toLowerCase();
+				if (!lowerFile.endsWith('.lua') && !lowerFile.endsWith('.hx'))
+					continue;
+
+				var full:String = joinPath(dir, file);
+				var isDir:Bool = false;
+				try
+				{
+					isDir = FileSystem.isDirectory(full);
+				}
+				catch (e:Dynamic) {}
+				if (isDir)
+					continue;
+
+				var dot:Int = lowerFile.lastIndexOf('.');
+				var stem:String = dot > 0 ? lowerFile.substr(0, dot) : lowerFile;
+				if (stem == other)
+					continue;
+				if (stem == side || stem == 'character')
+					sideScripts.push(full);
+				else
+					otherScripts.push(full);
+			}
+		}
+
+		result = sideScripts.concat(otherScripts);
+		#end
+		return result;
+	}
+
 	static function scan():Array<MultiplayerCharacterEntry>
 	{
 		var result:Array<MultiplayerCharacterEntry> = [];
@@ -176,16 +268,17 @@ class MultiplayerCharacters
 				if (seen.exists(key))
 					continue;
 
-				var jsonPath:Null<String> = resolveChildFile(folder, 'right.json');
-				if (jsonPath == null)
-					jsonPath = resolveChildFile(folder, 'left.json');
-				if (jsonPath == null)
-					jsonPath = resolveChildFile(folder, 'character.json');
-				if (jsonPath == null)
-					continue;
+				var rightJsonPath:Null<String> = resolveChildFile(folder, 'right.json');
+				var leftJsonPath:Null<String> = resolveChildFile(folder, 'left.json');
+				var fallbackJsonPath:Null<String> = resolveChildFile(folder, 'character.json');
+				if (rightJsonPath == null)
+					rightJsonPath = fallbackJsonPath;
+				if (leftJsonPath == null)
+					leftJsonPath = fallbackJsonPath;
 
-				var data:Dynamic = parseCharacterJson(jsonPath);
-				if (data == null)
+				var rightData:Dynamic = rightJsonPath != null ? parseCharacterJson(rightJsonPath) : null;
+				var leftData:Dynamic = leftJsonPath != null ? parseCharacterJson(leftJsonPath) : null;
+				if (rightData == null && leftData == null)
 					continue;
 
 				var imagePath:Null<String> = resolveChildFile(folder, 'character.png');
@@ -194,14 +287,11 @@ class MultiplayerCharacters
 
 				// Folders without their own atlas still work when the JSON points
 				// at an atlas already installed in images/.
-				if (imagePath == null || xmlPath == null)
+				var hasAtlas:Bool = imagePath != null && xmlPath != null;
+				if (!hasAtlas && !hasJsonImage(rightData) && !hasJsonImage(leftData))
 				{
-					var fallback:String = data.image != null ? '' + data.image : '';
-					if (fallback.length < 1)
-					{
-						trace('MultiplayerCharacters: "$name" is missing character.png/character.xml');
-						continue;
-					}
+					trace('MultiplayerCharacters: "$name" is missing character.png/character.xml');
+					continue;
 				}
 
 				seen.set(key, true);
@@ -211,8 +301,10 @@ class MultiplayerCharacters
 					imagePath: imagePath,
 					xmlPath: xmlPath,
 					iconPath: iconPath,
-					jsonPath: jsonPath,
-					data: data
+					rightJsonPath: rightJsonPath,
+					leftJsonPath: leftJsonPath,
+					rightData: rightData,
+					leftData: leftData
 				});
 			}
 		}
@@ -232,6 +324,13 @@ class MultiplayerCharacters
 	}
 
 	#if (sys && MODS_ALLOWED)
+	static function hasJsonImage(data:Dynamic):Bool
+	{
+		if (data == null || data.image == null)
+			return false;
+		return ('' + data.image).length > 0;
+	}
+
 	static function parseCharacterJson(path:String):Dynamic
 	{
 		var raw:String = null;

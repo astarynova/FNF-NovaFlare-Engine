@@ -63,17 +63,21 @@ class VideoSprite extends FlxSpriteGroup
 
 		videoSprite.bitmap.onFormatSetup.add(function()
 		{
-			/*
-				#if hxvlc
-				var wd:Int = videoSprite.bitmap.formatWidth;
-				var hg:Int = videoSprite.bitmap.formatHeight;
-				trace('Video Resolution: ${wd}x${hg}');
-				videoSprite.scale.set(FlxG.width / wd, FlxG.height / hg);
-				#end
-			 */
-			videoSprite.setGraphicSize(FlxG.width);
-			videoSprite.updateHitbox();
-			videoSprite.screenCenter();
+			final bitmap = videoSprite.bitmap != null ? videoSprite.bitmap.bitmapData : null;
+			if (bitmap != null && bitmap.width > 0 && bitmap.height > 0)
+			{
+				// Fit the whole video inside the game screen and center it.
+				final scale:Float = Math.min(FlxG.width / bitmap.width, FlxG.height / bitmap.height);
+				videoSprite.setGraphicSize(Std.int(bitmap.width * scale), Std.int(bitmap.height * scale));
+				videoSprite.updateHitbox();
+				videoSprite.screenCenter();
+			}
+			else
+			{
+				videoSprite.setGraphicSize(FlxG.width);
+				videoSprite.updateHitbox();
+				videoSprite.screenCenter();
+			}
 		});
 
 		// start video and adjust resolution to screen size

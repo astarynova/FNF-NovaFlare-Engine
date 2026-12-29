@@ -378,6 +378,56 @@ class Paths
 		return getPath('$key.lua', TEXT, library);
 	}
 
+	#if sys
+	static var DIRECT_IMAGE_EXTENSIONS:Array<String> = ['png', 'jpg', 'jpeg', 'webp'];
+	static var DIRECT_SOUND_EXTENSIONS:Array<String> = ['ogg', 'mp3', 'wav'];
+
+	static function normalizeDirectPath(key:String):Null<String>
+	{
+		if (key == null)
+			return null;
+		var path:String = key.trim().replace('\\', '/');
+		if (path.length == 0)
+			return null;
+		while (path.indexOf('//') >= 0)
+			path = path.split('//').join('/');
+		if (path.startsWith('mods/') || path.startsWith('/') || (path.length > 1 && path.charAt(1) == ':'))
+			return path;
+		return null;
+	}
+
+	static function resolveDirectFile(key:String, extensions:Array<String>):Null<String>
+	{
+		var path:String = normalizeDirectPath(key);
+		if (path == null)
+			return null;
+		var lower:String = path.toLowerCase();
+		for (ext in extensions)
+		{
+			if (lower.endsWith('.' + ext))
+				return FileSystem.exists(path) && !FileSystem.isDirectory(path) ? path : null;
+		}
+		for (ext in extensions)
+		{
+			var candidate:String = path + '.' + ext;
+			if (FileSystem.exists(candidate) && !FileSystem.isDirectory(candidate))
+				return candidate;
+		}
+		return null;
+	}
+
+	static function getDirectAtlasFile(key:String, extension:String):Null<String>
+	{
+		var imageFile:String = resolveDirectFile(key, DIRECT_IMAGE_EXTENSIONS);
+		if (imageFile == null)
+			return null;
+		var atlasFile:String = haxe.io.Path.withoutExtension(imageFile) + extension;
+		if (FileSystem.exists(atlasFile) && !FileSystem.isDirectory(atlasFile))
+			return atlasFile;
+		return null;
+	}
+	#end
+
 	static public var VIDEO_EXTENSIONS:Array<String> = ['mp4', 'webm', 'mov', 'mkv', 'm4v', 'avi'];
 
 	static function hasVideoExtension(name:String):Bool
@@ -586,6 +636,23 @@ class Paths
 	{
 		var bitmap:BitmapData = null;
 		var file:String = null;
+
+		#if sys
+		// Mod scripts (UMM character folders) pass paths like
+		// "mods/multiplayer/characters/<name>/healthicon-small".
+		var directImage:String = resolveDirectFile(key, DIRECT_IMAGE_EXTENSIONS);
+		if (directImage != null)
+		{
+			if (Cache.currentTrackedAssets.exists(directImage))
+			{
+				Cache.trackLocalAsset(directImage);
+				return Cache.currentTrackedAssets.get(directImage);
+			}
+			final directBitmap:BitmapData = BitmapData.fromFile(directImage, disposeOnUpload);
+			if (directBitmap != null)
+				return cacheBitmap(directImage, directBitmap, allowGPU);
+		}
+		#end
 
 		#if MODS_ALLOWED
 		file = modsImages(key);
@@ -817,6 +884,10 @@ class Paths
 
 	static public function getAtlas(key:String, ?library:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
+		#if sys
+		if (resolveDirectFile(key, DIRECT_IMAGE_EXTENSIONS) != null)
+			return getSparrowAtlas(key, library, allowGPU);
+		#end
 		var useMod = false;
 		var imageLoaded:FlxGraphic = image(key, library, allowGPU);
 
@@ -865,6 +936,18 @@ class Paths
 	inline static public function getSparrowAtlas(key:String, ?library:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		var imageLoaded:FlxGraphic = image(key, library, allowGPU);
+		#if sys
+		var directImage:String = resolveDirectFile(key, DIRECT_IMAGE_EXTENSIONS);
+		if (directImage != null)
+		{
+			var xmlFile:String = getDirectAtlasFile(key, '.xml');
+			if (xmlFile != null)
+				return FlxAtlasFrames.fromSparrow(imageLoaded, File.getContent(xmlFile));
+			var jsonFile:String = getDirectAtlasFile(key, '.json');
+			if (jsonFile != null)
+				return FlxAtlasFrames.fromTexturePackerJson(imageLoaded, File.getContent(jsonFile));
+		}
+		#end
 		#if MODS_ALLOWED
 		var xmlExists:Bool = false;
 
@@ -881,6 +964,14 @@ class Paths
 	inline static public function getPackerAtlas(key:String, ?library:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		var imageLoaded:FlxGraphic = image(key, library, allowGPU);
+		#if sys
+		if (resolveDirectFile(key, DIRECT_IMAGE_EXTENSIONS) != null)
+		{
+			var txtFile:String = getDirectAtlasFile(key, '.txt');
+			if (txtFile != null)
+				return FlxAtlasFrames.fromSpriteSheetPacker(imageLoaded, File.getContent(txtFile));
+		}
+		#end
 		#if MODS_ALLOWED
 		var txtExists:Bool = false;
 
@@ -932,6 +1023,33 @@ class Paths
 	}
 	public static function returnSound(path:Null<String>, key:String, ?library:String, ?threadLoad:Bool = false, ?extraLoad:Bool = false)
 	{
+		#if sys
+		var directSound:String = resolveDirectFile(key, DIRECT_SOUND_EXTENSIONS);
+		if (directSound != null)
+		{
+			if (!Cache.currentTrackedSounds.exists(directSound))
+			{
+				try
+				{
+					final directTrack:Sound = Sound.fromFile(directSound);
+					if (directTrack != null)
+						Cache.currentTrackedSounds.set(directSound, directTrack);
+				}
+				catch (e:Dynamic)
+				{
+					trace('Could not load sound "$directSound": $e');
+				}
+			}
+			if (Cache.currentTrackedSounds.exists(directSound))
+			{
+				if (library == 'songs')
+					trackSongSound(directSound, directSound);
+				Cache.trackLocalAsset(directSound);
+				return Cache.currentTrackedSounds.get(directSound);
+			}
+		}
+		#end
+
 		#if MODS_ALLOWED
 		var modLibPath:String = '';
 		if (library != null)

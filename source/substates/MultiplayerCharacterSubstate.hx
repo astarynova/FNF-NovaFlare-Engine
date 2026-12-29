@@ -1,6 +1,8 @@
 package substates;
 
 import games.backend.MultiplayerCharacters;
+import games.backend.MultiplayerCharacters.MultiplayerCharacterEntry;
+import games.objects.HealthIcon;
 import states.freeplayState.FreeplayState;
 
 class MultiplayerCharacterSubstate extends MusicBeatSubstate
@@ -8,6 +10,7 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 	private var curSelected:Int = 0;
 	private var grpOptions:FlxTypedGroup<Alphabet>;
 	private var names:Array<String> = [];
+	private var icons:Array<HealthIcon> = [];
 
 	public function new()
 	{
@@ -28,8 +31,12 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 
 		MultiplayerCharacters.loadSaved();
 		names.push('');
+		var entries:Array<MultiplayerCharacterEntry> = [];
 		for (entry in MultiplayerCharacters.getList(true))
+		{
 			names.push(entry.name);
+			entries.push(entry);
+		}
 
 		var selectedLower:String = MultiplayerCharacters.selected == null ? '' : MultiplayerCharacters.selected.toLowerCase();
 		for (i in 0...names.length)
@@ -48,6 +55,26 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 			optionText.setScale(0.8);
 			optionText.targetY = i - curSelected;
 			grpOptions.add(optionText);
+
+			var icon:HealthIcon = null;
+			if (i == 0)
+				icon = new HealthIcon('bf');
+			else
+			{
+				var entry:MultiplayerCharacterEntry = entries[i - 1];
+				var data:Dynamic = MultiplayerCharacters.getEntryData(entry, false);
+				var iconName:String = (data != null && data.healthicon != null) ? '' + data.healthicon : 'face';
+				icon = new HealthIcon(iconName);
+				if (entry.iconPath != null)
+					icon.setCustomIcon(entry.iconPath, iconName);
+			}
+			if (icon != null)
+			{
+				icon.setGraphicSize(0, 64);
+				icon.updateHitbox();
+				icons.push(icon);
+				add(icon);
+			}
 		}
 
 		if (names.length <= 1)
@@ -79,6 +106,7 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 
 	override function update(elapsed:Float)
 	{
+		updateIcons();
 		if (controls.BACK)
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
@@ -104,6 +132,19 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 		super.update(elapsed);
 	}
 
+	function updateIcons():Void
+	{
+		for (i in 0...icons.length)
+		{
+			if (i >= grpOptions.members.length)
+				break;
+			final item:Alphabet = grpOptions.members[i];
+			final icon:HealthIcon = icons[i];
+			icon.setPosition(item.x - icon.width - 16, item.y + 4);
+			icon.alpha = item.alpha;
+		}
+	}
+
 	function changeSelection(change:Int = 0):Void
 	{
 		if (names.length > 1)
@@ -119,6 +160,7 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 			bullShit++;
 			item.alpha = item.targetY == 0 ? 1 : 0.6;
 		}
+		updateIcons();
 	}
 
 	function applySelection():Void
