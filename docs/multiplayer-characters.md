@@ -21,18 +21,23 @@ The same layout also works inside a mod folder:
 
 `left.json` and `right.json` use the normal Psych character JSON format
 (`animations`, `position`, `healthbar_colors`, `scale`, `flip_x`, ...).
-The player uses `right.json`; if it is missing, `left.json` is used instead.
+The player uses `right.json`; if it is missing, `left.json` (or `character.json`)
+is used instead. JSON files with a UTF-8 BOM or trailing commas are accepted.
 
 If a folder does not have `character.png` / `character.xml`, the `image` field
 from the JSON is looked up like a regular character (`images/<image>.xml/png`).
 
 ## Selecting a character
 
-Open **Freeplay** and press **Ctrl** to cycle through
-`Default` and every character found under the multiplayer folders
-(**Shift + Ctrl** cycles backwards). The current selection is shown in the
-bottom right of Freeplay as `Player: <name> (Ctrl)` and is saved to the
-engine save data, so it is remembered between sessions.
+Open **Freeplay** and use the **character** button in the bottom bar (between
+**changer** and **editor**) to open the player character picker. The picker
+lists `Default` and every character found under the multiplayer folders; choose
+one with Accept and press Back to close.
+
+You can also press **Ctrl** in Freeplay to cycle through the list without
+opening the picker (**Shift + Ctrl** cycles backwards). The current selection is
+shown in the bottom right of Freeplay as `Player: <name> (Ctrl)` and is saved to
+the engine save data, so it is remembered between sessions.
 
 The chosen character replaces Boyfriend in every non-story song (Freeplay,
 restarts, retries and replays). Story mode keeps the chart's own player
@@ -44,6 +49,9 @@ Boyfriend.
 - Only `singLEFT`, `singDOWN`, `singUP`, `singRIGHT` and `idle` animations are
   required; miss animations are used when the JSON defines them.
 - A folder is ignored when its JSON cannot be parsed or when it has neither its
-  own atlas nor a resolvable `image`.
+  own atlas nor a resolvable `image`. Parse failures are written to the log.
+- Global HScripts now run their top-level code before chart events are pushed,
+  so mod scripts can prepare event assets in `onEventPushed` (needed by scripts
+  such as Psych's `PlayVideo.hx`).
 - Character folders are rescanned every time Freeplay is opened, so new folders
   appear without restarting the engine.

@@ -60,6 +60,8 @@ import games.backend.TimingSystem;
 import games.backend.VideoEvents;
 #if (VIDEOS_ALLOWED && hxvlc)
 import games.backend.GameplayVideoPause;
+import hxvlc.openfl.Video as HxVlcVideo;
+import hxcodec.flixel.FlxVideo as HxCodecVideo;
 #end
 
 import games.cutscenes.CutsceneHandler;
@@ -810,6 +812,12 @@ class PlayState extends MusicBeatState
 		botplayTxt.cameras = [camHUD];
 		replayTxt.cameras = [camHUD];
 
+		#if HSCRIPT_ALLOWED
+		// Global/stage scripts must have their top-level code executed before
+		// generateSong pushes events, otherwise their onEventPushed callbacks
+		// never run and variables they set up stay null.
+		hscriptGrp.execute();
+		#end
 		generateSong(SONG.song);
 
 		if (replayMode) {
@@ -3432,6 +3440,12 @@ class PlayState extends MusicBeatState
 					return;
 				if (videoCutscene != null || managedEventVideo != null)
 					return;
+				#if hxvlc
+				// Psych-style scripts (PlayVideo.hx) play their own FlxVideo
+				// on the display list instead of startVideo().
+				if (hasScriptVideoPlaying())
+					return;
+				#end
 				playVideoEvent(value1, value2, eventName);
 			}, 1);
 			return;
@@ -3439,6 +3453,36 @@ class PlayState extends MusicBeatState
 		playVideoEvent(value1, value2, eventName);
 		#end
 	}
+
+	#if (VIDEOS_ALLOWED && hxvlc)
+	/**
+	 * True when a mod script already started its own hxcodec/hxvlc video (for
+	 * example a PlayVideo.hx script), so the built-in event stays out of the way.
+	 */
+	static function hasScriptVideoPlaying():Bool
+	{
+		for (i in 0...FlxG.game.numChildren)
+		{
+			final child = FlxG.game.getChildAt(i);
+			if (child == null)
+				continue;
+
+			if (Std.isOfType(child, HxCodecVideo))
+			{
+				final scriptVideo:HxCodecVideo = cast child;
+				if (scriptVideo.mrl != null && scriptVideo.mrl.length > 0)
+					return true;
+			}
+			else if (Std.isOfType(child, HxVlcVideo))
+			{
+				final scriptVideo:HxVlcVideo = cast child;
+				if (scriptVideo.mrl != null && scriptVideo.mrl.length > 0)
+					return true;
+			}
+		}
+		return false;
+	}
+	#end
 
 	public function checkEventNote()
 	{

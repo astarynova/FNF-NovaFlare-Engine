@@ -180,18 +180,11 @@ class MultiplayerCharacters
 				if (jsonPath == null)
 					jsonPath = resolveChildFile(folder, 'left.json');
 				if (jsonPath == null)
+					jsonPath = resolveChildFile(folder, 'character.json');
+				if (jsonPath == null)
 					continue;
 
-				var data:Dynamic = null;
-				try
-				{
-					data = Json.parse(File.getContent(jsonPath));
-				}
-				catch (e:Dynamic)
-				{
-					trace('MultiplayerCharacters: could not parse $jsonPath: $e');
-					continue;
-				}
+				var data:Dynamic = parseCharacterJson(jsonPath);
 				if (data == null)
 					continue;
 
@@ -239,6 +232,44 @@ class MultiplayerCharacters
 	}
 
 	#if (sys && MODS_ALLOWED)
+	static function parseCharacterJson(path:String):Dynamic
+	{
+		var raw:String = null;
+		try
+		{
+			raw = File.getContent(path);
+		}
+		catch (e:Dynamic)
+		{
+			trace('MultiplayerCharacters: could not read $path: $e');
+			return null;
+		}
+		if (raw == null)
+			return null;
+		// Strip the UTF-8 BOM Windows editors like to add.
+		if (raw.length > 0 && raw.charCodeAt(0) == 0xFEFF)
+			raw = raw.substr(1);
+
+		try
+		{
+			return Json.parse(raw);
+		}
+		catch (e:Dynamic)
+		{
+			// Retry without trailing commas, which some character JSONs have.
+			try
+			{
+				var cleaned:String = ~/,\s*([}\]])/g.replace(raw, '$1');
+				return Json.parse(cleaned);
+			}
+			catch (e2:Dynamic)
+			{
+				trace('MultiplayerCharacters: could not parse $path: $e2');
+				return null;
+			}
+		}
+	}
+
 	static function joinPath(parent:String, child:String):String
 	{
 		if (parent == null || parent.length == 0)

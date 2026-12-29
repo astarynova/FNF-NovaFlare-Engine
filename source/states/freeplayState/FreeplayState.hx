@@ -32,6 +32,7 @@ import states.freeplayState.objects.replay.ReplayRect.ReplaySortMode;
 import states.freeplayState.objects.replay.ReplayRect.ReplayData;
 
 import substates.GameplayChangersSubstate;
+import substates.MultiplayerCharacterSubstate;
 import substates.ResetScoreSubState;
 
 import games.backend.WeekData;
@@ -131,8 +132,8 @@ class FreeplayState extends MusicBeatState
 
 	///////////////////////////////////////////////////////////////////////////////////////////////
 
-	var funcData:Array<String> = ['options', 'mod', 'changer', 'editor', 'reset', 'random'];
-	var funcColors:Array<FlxColor> = [0x63d6ff, 0xd1fc52, 0xff354e, 0xff617e, 0xfd6dff, 0x6dff6d];
+	var funcData:Array<String> = ['options', 'mod', 'changer', 'character', 'editor', 'reset', 'random'];
+	var funcColors:Array<FlxColor> = [0x63d6ff, 0xd1fc52, 0xff354e, 0xffb347, 0xff617e, 0xfd6dff, 0x6dff6d];
 	var downBG:Rect;
 	var backRect:BackButton;
 	var funcGroup:Array<FuncButton> = [];
@@ -508,9 +509,13 @@ class FreeplayState extends MusicBeatState
 
 		detailRate.camera = camAfter;
 
+		var funcStartX:Float = backRect.x + backRect.width + 10;
+		var funcSpacing:Float = funcData.length > 1
+			? Math.min(160, (FlxG.width - funcStartX - 140 - 10) / (funcData.length - 1))
+			: 0;
 		for (data in 0...funcData.length)
 		{
-			var button = new FuncButton(backRect.x + backRect.width + 10 + (140 + 20) * data, backRect.y, funcData[data], funcColors[data]);
+			var button = new FuncButton(funcStartX + funcSpacing * data, backRect.y, funcData[data], funcColors[data]);
 			add(button);
 			funcGroup.push(button);
 			button.id = data;
@@ -547,24 +552,34 @@ class FreeplayState extends MusicBeatState
 		#end
 	}
 
-	function refreshMultiplayerText():Void
+	public function refreshMultiplayerText():Void
 	{
 		if (multiplayerText == null) return;
 		MultiplayerCharacters.loadSaved();
 		var chars = MultiplayerCharacters.getList();
-		multiplayerText.visible = chars.length > 0;
-		if (!multiplayerText.visible) return;
+		multiplayerText.visible = true;
 
 		var charName:String = MultiplayerCharacters.selected;
 		if (charName == null || charName.length == 0)
 			charName = 'Default';
-		multiplayerText.text = Language.getPhrase('multiplayerPlayer', 'Player: {1} (Ctrl)', [charName]);
+		var phrase:String = chars.length > 0 ? 'Player: {1} (Ctrl)' : 'Player: {1}';
+		multiplayerText.text = Language.getPhrase('multiplayerPlayer', phrase, [charName]);
+	}
+
+	function openCharacterPicker():Void
+	{
+		persistentUpdate = false;
+		openSubState(new MultiplayerCharacterSubstate());
 	}
 
 	function cycleMultiplayerCharacter(step:Int = 1):Void
 	{
 		var chars = MultiplayerCharacters.getList();
-		if (chars.length == 0) return;
+		if (chars.length == 0)
+		{
+			openCharacterPicker();
+			return;
+		}
 		MultiplayerCharacters.cycle(step);
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
 		refreshMultiplayerText();
@@ -596,6 +611,10 @@ class FreeplayState extends MusicBeatState
 				return function() { 
 				persistentUpdate = false;
 				openSubState(new GameplayChangersSubstate()); 
+			};
+			case 'character':
+				return function() { 
+				openCharacterPicker();
 			};
 			case 'editor':
 				return function() { 
@@ -691,7 +710,10 @@ class FreeplayState extends MusicBeatState
 
 			if (FlxG.keys.justPressed.CONTROL && !searchButton.hasFocus)
 			{
-				cycleMultiplayerCharacter(FlxG.keys.pressed.SHIFT ? -1 : 1);
+				if (MultiplayerCharacters.getList().length > 0)
+					cycleMultiplayerCharacter(FlxG.keys.pressed.SHIFT ? -1 : 1);
+				else
+					openCharacterPicker();
 				return;
 			}
 

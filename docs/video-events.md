@@ -37,7 +37,8 @@ Video events pause with the pause menu and stop automatically on Game Over, song
 
 ## Mod compatibility
 
-- Mods that ship their own video event scripts (`custom_events/Play Video.lua`, `scripts/PlayVideo.hx`, etc.) get the first chance: the script runs, and if it starts a video with `startVideo()` that video replaces the built-in one. If the script is missing or does not start any video, the built-in event plays about 50 ms later.
+- Mods that ship their own video event scripts (`custom_events/Play Video.lua`, `scripts/PlayVideo.hx`, etc.) get the first chance: the script runs, and if it starts a video (with `startVideo()` or its own `FlxVideo`) that video plays. If the script is missing, fails, or does not start any video, the built-in event plays about 50 ms later.
+- Global HScripts execute their top-level code before chart events are pushed, so `onEventPushed` runs for scripts such as Psych's `PlayVideo.hx` (which creates the `FlxVideo` and pause background there).
 - If a video event's file cannot be found, the event logs `Video event "<name>": video not found: <value>` (and shows it in the debug text overlay when scripts are available). Video lookup also checks every folder in `mods/` as a last resort when the song's mod folder does not contain the file.
 - `startVideo` from Lua and HScript stops the previous video cleanly, including the built-in event backdrop.
 - HScript compatibility imports now map `hxcodec.flixel.FlxVideo`, `hxvlc.flixel.FlxVideo`, `hxvlc.flixel.FlxVideoSprite`, `objects.VideoSprite` and `VideoSprite`.

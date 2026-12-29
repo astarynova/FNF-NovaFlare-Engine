@@ -1,5 +1,8 @@
 package states.freeplayState.objects.down;
 
+import openfl.display.BitmapData;
+import openfl.geom.Rectangle;
+
 class FuncButton extends FlxSpriteGroup {
 
     static public var filePath:String = 'function/';
@@ -38,7 +41,11 @@ class FuncButton extends FlxSpriteGroup {
         downRect.x += rect.width / 2 - downRect.width / 2 - 5;
         add(downRect);
 
-        icon = new FlxSprite().loadGraphic(Paths.image(FreeplayState.filePath + filePath + name));
+        var iconKey:String = FreeplayState.filePath + filePath + name;
+        if (Paths.fileExists('images/' + iconKey + '.png', IMAGE))
+            icon = new FlxSprite().loadGraphic(Paths.image(iconKey));
+        else
+            icon = new FlxSprite().loadGraphic(createFallbackIcon(name));
         icon.antialiasing = ClientPrefs.data.antialiasing;
         icon.color = color;
         icon.setGraphicSize(25);
@@ -54,6 +61,23 @@ class FuncButton extends FlxSpriteGroup {
 		text.x = rect.width / 2 - text.width / 2;
 		text.y = rect.height / 3 * 2 - text.height / 2 - 7;
 		add(text);
+    }
+
+    static function createFallbackIcon(name:String):BitmapData
+    {
+        var bmp:BitmapData = new BitmapData(50, 50, true, FlxColor.TRANSPARENT);
+        if (name == 'character')
+        {
+            // Simple person silhouette for the character picker button.
+            bmp.fillRect(new Rectangle(18, 5, 14, 14), FlxColor.WHITE);
+            bmp.fillRect(new Rectangle(12, 23, 26, 10), FlxColor.WHITE);
+            bmp.fillRect(new Rectangle(16, 35, 18, 10), FlxColor.WHITE);
+        }
+        else
+        {
+            bmp.fillRect(new Rectangle(10, 10, 30, 30), FlxColor.WHITE);
+        }
+        return bmp;
     }
 
     override function update(elapsed:Float)

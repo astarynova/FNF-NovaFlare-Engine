@@ -25,6 +25,7 @@ sortByComboAsc => Sort: Combo (Low)
 options => options
 mod => mod
 changer => changer
+character => character
 editor => editor
 reset => reset
 random => random
