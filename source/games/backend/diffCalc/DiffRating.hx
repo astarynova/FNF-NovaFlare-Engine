@@ -102,10 +102,13 @@ class DiffRating {
     }
     static function resolvePlayableLane(sec:SwagSection, rawLane:Int, song:SwagSong):Int {
         var playOpp = ClientPrefs.data.playOpponent == true;
-        var gottaHit:Bool = sec.mustHitSection;
-
-        if (rawLane > song.mania) {
-            gottaHit = !sec.mustHitSection;
+        var gottaHit:Bool;
+        if (Song.chartLaneSemantics == 'absolute')
+            gottaHit = rawLane <= song.mania;
+        else {
+            gottaHit = sec.mustHitSection;
+            if (rawLane > song.mania)
+                gottaHit = !sec.mustHitSection;
         }
         
         var mustPress = playOpp ? !gottaHit : gottaHit;

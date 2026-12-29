@@ -265,7 +265,8 @@ class Song
 	 *  - 'legacy'：相对 lane，note[1] 相对 mustHitSection 那一侧（0.7.x / legacy 编辑器输出）
 	 *  - 'absolute'：绝对 lane，0..cols-1 玩家侧、cols.. 对手侧（psych_v1）
 	 *
-	 * 由 parseJSON 优先按已知 format 判定，缺少有效标记时才看文件结构。
+	 * 由 parseJSON 优先按已知 format 判定：带未知 format 标记的谱面按绝对 lane，
+	 * 只有无 format 的 {"song":...} 老谱面才按 legacy 相对 lane；强制引擎版本优先于以上判定。
 	 */
 	public static var chartLaneSemantics:String = 'absolute';
 
@@ -394,22 +395,28 @@ class Song
 		// Keep the historical preference for a known inner marker, but also accept one on the wrapper.
 		var fmt:Dynamic = songJson.format;
 		var formatFamily = getFormatFamily(fmt);
+		var hasExplicitFormat = hasFormatMarker(fmt);
 		if (formatFamily == null && hasWrapper)
 		{
+			if (!hasExplicitFormat && hasFormatMarker(rootFormat)) hasExplicitFormat = true;
 			formatFamily = getFormatFamily(rootFormat);
 			if (formatFamily != null)
 				songJson.format = cast rootFormat;
 		}
-		final format = formatFamily != null ? formatFamily : (hasWrapper ? 'Pe-0.7.3' : 'Pe-1.0.x');
+		// 只有不带任何 format 标记的包裹谱面才按旧版 0.7.x 相对 lane 处理；
+		// 带未知 format（如 psych_legacy）的包裹谱面按新版绝对 lane 处理，
+		// 否则音符归属会被 mustHitSection 带着走。
+		final format = formatFamily != null ? formatFamily : ((hasWrapper && !hasExplicitFormat) ? 'Pe-0.7.3' : 'Pe-1.0.x');
 		detectedFormat = format;
 		if (onDetectedFormat != null) onDetectedFormat(format);
-		if (formatFamily == null && (!Std.isOfType(fmt, String) || fmt == ''))
+		if (formatFamily == null && !hasExplicitFormat)
 			songJson.format = format;
-		var absoluteLanes = format == 'Pe-1.0.x';
+		final forcedEngine = forceEngineVersion != null && forceEngineVersion.length > 0;
+		var absoluteLanes = forcedEngine ? (forceEngineVersion == 'Pe-1.0.4') : (format == 'Pe-1.0.x');
 
 		// Auto-detect engine version from chart format, or use forced override
 		// Both engines are supported natively at runtime (PlayState interprets notes accordingly)
-		var localVersion:String = (forceEngineVersion != null && forceEngineVersion.length > 0)
+		var localVersion:String = forcedEngine
 			? forceEngineVersion
 			: (absoluteLanes ? 'Pe-1.0.4' : 'Pe-0.7.3');
 
@@ -418,7 +425,7 @@ class Song
 		{
 			chartEngineVersion = localVersion;
 
-			// 手动切换引擎版本不会改变文件实际存储的 lane 语义。
+			// 强制引擎版本（暂停菜单 Change Ver）按所选版本解释 lane，否则沿用文件实际存储的语义。
 			chartLaneSemantics = absoluteLanes ? 'absolute' : 'legacy';
 		}
 		else if (chartEngineVersion != null && localVersion != chartEngineVersion)
@@ -436,12 +443,19 @@ class Song
 		return songJson;
 	}
 
+	private static function hasFormatMarker(marker:Dynamic):Bool
+	{
+		return Std.isOfType(marker, String) && StringTools.trim(cast marker).length > 0;
+	}
+
 	private static function getFormatFamily(marker:Dynamic):Null<String>
 	{
 		if (!Std.isOfType(marker, String)) return null;
-		var format:String = cast marker;
-		if (format.startsWith('psych_v1') || format == 'Pe-1.0.x' || format == 'Pe-1.0.4') return 'Pe-1.0.x';
-		return format == 'Pe-0.7.3' ? 'Pe-0.7.3' : null;
+		var format:String = StringTools.trim(cast marker).toLowerCase();
+		// psych_legacy 是转换工具写在已转换为绝对 lane 的谱面上的来源标记（类似 psych_v1_convert）。
+		if (format.startsWith('psych_v1') || format == 'psych_legacy' || format == 'pe-1.0.x' || format == 'pe-1.0.4' || format == 'pe-1.0')
+			return 'Pe-1.0.x';
+		return (format == 'pe-0.7.3' || format == 'pe-0.7.x') ? 'Pe-0.7.3' : null;
 	}
 
 	public static function castVersion(songJson:SwagSong):SwagSong

@@ -965,6 +965,7 @@ class FreeplayState extends MusicBeatState
 		detailMapper.text = Language.getPhrase('mapperLine', 'Rate {1} mapped by {2}', [Std.string(diffCalc), charter]);
 		detailMapper.color = detailRate.getColorByValue(diffCalc / 10);
 		detailRate.setRate(diffCalc);
+		final absoluteLanes:Bool = Song.chartLaneSemantics == 'absolute';
 
 		BackendThread.run(function():Void {
 			var noteCount:Int = 0;
@@ -979,8 +980,12 @@ class FreeplayState extends MusicBeatState
 						if (arr == null || arr.length < 2 || arr[1] == null) continue;
 						var rawLane:Int = Std.int(arr[1]);
 						if (rawLane < 0) continue;
-						var gottaHitNote:Bool = sec.mustHitSection;
-						if (rawLane > song.mania) gottaHitNote = !sec.mustHitSection;
+						var gottaHitNote:Bool;
+						if (absoluteLanes) gottaHitNote = rawLane <= song.mania;
+						else {
+							gottaHitNote = sec.mustHitSection;
+							if (rawLane > song.mania) gottaHitNote = !sec.mustHitSection;
+						}
 						var isPlayerSide:Bool = ((gottaHitNote && !ClientPrefs.data.playOpponent)
 							|| (!gottaHitNote && ClientPrefs.data.playOpponent));
 						var isHold:Bool = (arr.length > 2 && arr[2] != null && arr[2] > 0);
