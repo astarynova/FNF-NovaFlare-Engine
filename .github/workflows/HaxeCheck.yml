@@ -2,6 +2,11 @@ name: HaxeCheck
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'source/**'
+      - 'Project.xml'
+      - '.github/workflows/HaxeCheck.yml'
 
 jobs:
   check:
