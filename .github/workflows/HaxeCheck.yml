@@ -27,5 +27,5 @@ jobs:
           haxelib git hmm https://github.com/NovaFlare-Engine-haxelib/hmm-3.1.0 70aca779a9d374a6e6b83c18715a3991a147ca37 --skip-dependencies --quiet
           haxelib run hmm install
 
-      - name: Build html5 (type check only)
-        run: haxelib run lime build html5
+      - name: Type check (HashLink)
+        run: haxelib run lime build hl -D desktop
