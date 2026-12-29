@@ -106,7 +106,6 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 
 	override function update(elapsed:Float)
 	{
-		updateIcons();
 		if (controls.BACK)
 		{
 			FlxG.sound.play(Paths.sound('cancelMenu'));
@@ -130,6 +129,7 @@ class MultiplayerCharacterSubstate extends MusicBeatSubstate
 			}
 		}
 		super.update(elapsed);
+		updateIcons();
 	}
 
 	function updateIcons():Void
