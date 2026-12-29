@@ -35,6 +35,7 @@ import substates.GameplayChangersSubstate;
 import substates.ResetScoreSubState;
 
 import games.backend.WeekData;
+import games.backend.MultiplayerCharacters;
 import games.backend.Highscore;
 import games.backend.Song;
 import games.backend.Song.SwagSong;
@@ -146,6 +147,7 @@ class FreeplayState extends MusicBeatState
 
 	var noMatchText:FlxText;
 	var searchCountText:FlxText;
+	var multiplayerText:FlxText;
 	var searchMatches:Array<Int> = [];
 	var searchEffectiveIds:Array<Int> = [];
 
@@ -516,6 +518,16 @@ class FreeplayState extends MusicBeatState
 			button.event = outputEvent(funcData[data]);
 		}
 
+		multiplayerText = new FlxText(FlxG.width - 390, FlxG.height - 88, 380, '', 18);
+		multiplayerText.setFormat(Paths.font(Language.get('fontName', 'main') + '.ttf'), 18, 0xFFFFFFFF, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		multiplayerText.borderSize = 2;
+		multiplayerText.antialiasing = ClientPrefs.data.antialiasing;
+		multiplayerText.cameras = [camAfter];
+		add(multiplayerText);
+		MultiplayerCharacters.loadSaved();
+		MultiplayerCharacters.getList(true);
+		refreshMultiplayerText();
+
 		//////////////////////////////////////////////////////////////////////////////////////////
 
 		// These fields are retained as LoadingState's legacy preview sentinel.
@@ -533,6 +545,29 @@ class FreeplayState extends MusicBeatState
 		var currentWindow = lime.app.Application.current.window;
 		currentWindow.title = "NovaFlare Engine";
 		#end
+	}
+
+	function refreshMultiplayerText():Void
+	{
+		if (multiplayerText == null) return;
+		MultiplayerCharacters.loadSaved();
+		var chars = MultiplayerCharacters.getList();
+		multiplayerText.visible = chars.length > 0;
+		if (!multiplayerText.visible) return;
+
+		var charName:String = MultiplayerCharacters.selected;
+		if (charName == null || charName.length == 0)
+			charName = 'Default';
+		multiplayerText.text = Language.getPhrase('multiplayerPlayer', 'Player: {1} (Ctrl)', [charName]);
+	}
+
+	function cycleMultiplayerCharacter(step:Int = 1):Void
+	{
+		var chars = MultiplayerCharacters.getList();
+		if (chars.length == 0) return;
+		MultiplayerCharacters.cycle(step);
+		FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
+		refreshMultiplayerText();
 	}
 
 	function weekIsLocked(name:String):Bool
@@ -651,6 +686,12 @@ class FreeplayState extends MusicBeatState
 				keyboardState = 2;
 				curFunc = curFuncBack;
 				FlxG.sound.play(Paths.sound('scrollMenu'));
+				return;
+			}
+
+			if (FlxG.keys.justPressed.CONTROL && !searchButton.hasFocus)
+			{
+				cycleMultiplayerCharacter(FlxG.keys.pressed.SHIFT ? -1 : 1);
 				return;
 			}
 

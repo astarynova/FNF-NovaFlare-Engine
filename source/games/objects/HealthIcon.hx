@@ -79,6 +79,40 @@ class HealthIcon extends FlxSprite
 		offset.y = iconOffsets[1];
 	}
 
+	/**
+	 * Loads the icon from a mod file (for example a UMM multiplayer character's
+	 * healthicon.png) instead of resolving `icons/<name>` through Paths.
+	 */
+	public function setCustomIcon(filePath:String, charName:String):Void
+	{
+		if (filePath == null || filePath.length == 0)
+			return;
+		if (charName == null || charName.length == 0)
+			charName = 'mp';
+
+		var cacheKey:String = 'mpicon-' + filePath;
+		if (!Cache.checkFrame(cacheKey))
+		{
+			var graphic = Paths.cacheBitmap(filePath);
+			if (graphic == null)
+				return;
+
+			var spr = new FlxSprite();
+			var delimiter:Int = (Math.floor(graphic.width / 3) >= graphic.height) ? 3 : 2;
+			spr.loadGraphic(graphic, true, Math.floor(graphic.width / delimiter), graphic.height);
+			spr.updateHitbox();
+			Cache.setFrame(cacheKey, {graphic: null, frame: spr.frames});
+		}
+
+		frames = Cache.getFrame(cacheKey);
+		animation.add(charName, [for (i in 0...numFrames) i], 0, false, isPlayer);
+		updateHitbox();
+		animation.play(charName);
+		this.char = charName;
+		this.iconKey = null;
+		antialiasing = charName.endsWith('-pixel') ? false : ClientPrefs.data.antialiasing;
+	}
+
 	public function getCharacter():String
 	{
 		return char;

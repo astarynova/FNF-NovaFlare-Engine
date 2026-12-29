@@ -5,10 +5,13 @@ import haxe.Json;
 import openfl.utils.AssetType;
 import openfl.utils.Assets;
 
+import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.util.FlxSort;
 
 import general.backend.animation.PsychAnimationController;
 
+import games.backend.MultiplayerCharacters;
+import games.backend.MultiplayerCharacters.MultiplayerCharacterEntry;
 import games.backend.Song;
 import games.stages.objects.TankmenBG;
 
@@ -78,6 +81,11 @@ class Character extends FlxSprite
 	// public var missingText:FlxText;
 	public var hasMissAnimations:Bool = false;
 	public var vocalsFile:String = '';
+
+	/** Folder name of the UMM-style multiplayer character loaded for the player. */
+	public var multiplayerName:String = '';
+	/** Absolute path of the multiplayer folder's healthicon.png, when it has one. */
+	public var multiplayerIconPath:String = null;
 
 	// Used on Character Editor
 	public var imageFile:String = '';
@@ -181,6 +189,11 @@ class Character extends FlxSprite
 		}
 		#end
 
+		applyCharacterJson(json);
+	}
+
+	public function applyCharacterJson(json:Dynamic)
+	{
 		imageFile = json.image;
 		jsonScale = json.scale;
 		if (json.scale != 1)
@@ -246,6 +259,76 @@ class Character extends FlxSprite
 			copyAtlasValues();
 		#end
 		// trace('Loaded file to character ' + curCharacter);
+	}
+
+	/**
+	 * Loads a UMM-style multiplayer character (mods/multiplayer/characters/<name>).
+	 * The folder's own character.png/character.xml atlas is used when present,
+	 * otherwise the character JSON's `image` is resolved like a normal character.
+	 * Returns false when the character could not be loaded.
+	 */
+	public function loadMultiplayerCharacter(entry:MultiplayerCharacterEntry):Bool
+	{
+		if (entry == null || entry.data == null)
+			return false;
+
+		var json:Dynamic = entry.data;
+		if (json.position == null) json.position = [0, 0];
+		if (json.camera_position == null) json.camera_position = [0, 0];
+		if (json.healthicon == null) json.healthicon = 'face';
+		if (json.sing_duration == null) json.sing_duration = 4;
+		if (json.flip_x == null) json.flip_x = false;
+		if (json.scale == null) json.scale = 1;
+		if (json.no_antialiasing == null) json.no_antialiasing = false;
+		if (json.animations == null) json.animations = [];
+
+		isAnimateAtlas = false;
+		missingCharacter = false;
+		animationsArray = [];
+		animOffsets = [];
+		scale.set(1, 1);
+		updateHitbox();
+
+		try
+		{
+			var loadedFrames:FlxAtlasFrames = null;
+			#if sys
+			if (entry.imagePath != null && entry.xmlPath != null
+				&& FileSystem.exists(entry.imagePath) && FileSystem.exists(entry.xmlPath))
+			{
+				var graphic = Paths.cacheBitmap(entry.imagePath);
+				if (graphic != null)
+					loadedFrames = FlxAtlasFrames.fromSparrow(graphic, File.getContent(entry.xmlPath));
+			}
+			#end
+			if (loadedFrames == null)
+			{
+				var imageName:String = json.image != null ? '' + json.image : '';
+				if (imageName.length < 1)
+					return false;
+				loadedFrames = Paths.getMultiAtlas(imageName.split(','));
+			}
+			if (loadedFrames == null)
+				return false;
+
+			frames = loadedFrames;
+			curCharacter = 'mp-' + entry.name;
+			multiplayerName = entry.name;
+			multiplayerIconPath = entry.iconPath;
+			applyCharacterJson(json);
+		}
+		catch (e:Dynamic)
+		{
+			trace('Error loading multiplayer character "${entry.name}": $e');
+			multiplayerName = '';
+			multiplayerIconPath = null;
+			return false;
+		}
+
+		hasMissAnimations = hasAnimation('singLEFTmiss') || hasAnimation('singDOWNmiss') || hasAnimation('singUPmiss') || hasAnimation('singRIGHTmiss');
+		recalculateDanceIdle();
+		dance();
+		return true;
 	}
 
 	override function update(elapsed:Float)

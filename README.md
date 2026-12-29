@@ -49,6 +49,10 @@ Add more practical features and beautify the interface.
 
 This fork adds built-in `Play Video`, `Bg Video` and `Stop Video` chart events, case-insensitive mod video lookup, and compatibility fixes for mods that ship their own video event scripts. See [docs/video-events.md](docs/video-events.md).
 
+## Multiplayer Player Characters (UMM)
+
+This fork can load UMM-style multiplayer characters from `mods/multiplayer/characters/<name>/` (character spritesheet + XML, `healthicon.png`, `left.json`, `right.json`) and use them as the player character in Freeplay songs. Press Ctrl (Shift + Ctrl backwards) in Freeplay to pick the player. See [docs/multiplayer-characters.md](docs/multiplayer-characters.md).
+
 ## Hscript Upgrade
 
 Starting from NovaFlare 1.2.0, Hscript has been upgraded to Hscript--iris-improved. This update brings script syntax closer to actual source code, with support for `class` and `package`.

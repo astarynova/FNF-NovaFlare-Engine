@@ -49,6 +49,7 @@ import games.objects.StrumNote.KeybindShowcase;
 import games.objects.StrumNote.StrumBoundaries;
 
 import games.backend.Highscore;
+import games.backend.MultiplayerCharacters;
 import games.backend.StageData;
 import games.backend.WeekData;
 import games.backend.Song;
@@ -631,6 +632,13 @@ class PlayState extends MusicBeatState
 		startCharacterScripts(dad.curCharacter);
 
 		boyfriend = new Character(0, 0, SONG.player1, true);
+		if (!PlayState.isStoryMode)
+		{
+			// Freeplay lets the player pick a UMM multiplayer character as their player.
+			var multiplayerCharacter = MultiplayerCharacters.getSelectedEntry();
+			if (multiplayerCharacter != null && !boyfriend.loadMultiplayerCharacter(multiplayerCharacter))
+				boyfriend.changeCharacter(SONG.player1);
+		}
 		startCharacterPos(boyfriend);
 		boyfriendGroup.add(boyfriend);
 		startCharacterScripts(boyfriend.curCharacter);
@@ -701,6 +709,8 @@ class PlayState extends MusicBeatState
 		healthBarBG.sprTracker = healthBar;
 
 		iconP1 = new HealthIcon(boyfriend.healthIcon, true);
+		if (boyfriend.multiplayerIconPath != null)
+			iconP1.setCustomIcon(boyfriend.multiplayerIconPath, boyfriend.healthIcon);
 		iconP1.y = healthBar.y - 75;
 		iconP1.visible = !ClientPrefs.data.hideHud;
 		iconP1.alpha = ClientPrefs.data.healthBarAlpha;
