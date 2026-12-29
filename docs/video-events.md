@@ -10,7 +10,7 @@ This fork adds built-in video chart events to NovaFlare Engine so mods and chart
 | `Bg Video` | Behind the characters | Plays above the stage background and behind Girlfriend, Dad, Boyfriend and the HUD; notes stay visible. |
 | `Stop Video` | - | Stops the current video and removes its backdrop. |
 
-Event names are matched loosely, so `PlayVideo`, `playVideo`, `BG Video`, `BgVideo`, `Background Video`, etc. also work.
+Event names are matched loosely, so `PlayVideo`, `playVideo`, `BG Video`, `BgVideo`, `Background Video`, `Video`, `Start Video`, `Play Cutscene`, `Play Movie`, etc. also work.
 
 ### Values
 
@@ -37,7 +37,8 @@ Video events pause with the pause menu and stop automatically on Game Over, song
 
 ## Mod compatibility
 
-- Mods that ship their own video event scripts (`custom_events/Play Video.lua`, `scripts/PlayVideo.hx`, etc.) keep control; the built-in handler detects the loaded script and does not play a second copy. If the script fails to load, the built-in event takes over. If a loaded mod script is broken and plays nothing, remove or rename that script so the built-in handler can run.
+- Mods that ship their own video event scripts (`custom_events/Play Video.lua`, `scripts/PlayVideo.hx`, etc.) get the first chance: the script runs, and if it starts a video with `startVideo()` that video replaces the built-in one. If the script is missing or does not start any video, the built-in event plays about 50 ms later.
+- If a video event's file cannot be found, the event logs `Video event "<name>": video not found: <value>` (and shows it in the debug text overlay when scripts are available). Video lookup also checks every folder in `mods/` as a last resort when the song's mod folder does not contain the file.
 - `startVideo` from Lua and HScript stops the previous video cleanly, including the built-in event backdrop.
 - HScript compatibility imports now map `hxcodec.flixel.FlxVideo`, `hxvlc.flixel.FlxVideo`, `hxvlc.flixel.FlxVideoSprite`, `objects.VideoSprite` and `VideoSprite`.
 - `VideoSprite` exposes `play()` for scripts written against Psych Engine 1.0.4.

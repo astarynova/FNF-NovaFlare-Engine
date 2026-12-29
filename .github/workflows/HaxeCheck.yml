@@ -31,5 +31,5 @@ jobs:
         shell: pwsh
         run: ./tools/setup-origin-editor-layouts.ps1 -AssetsRoot "$env:GITHUB_WORKSPACE/_build/origin-editor-build-assets"
 
-      - name: Type check (HashLink)
-        run: haxelib run lime build hl -D desktop "-DORIGIN_ASSETS_PATH=$GITHUB_WORKSPACE/_build/origin-editor-build-assets"
+      - name: Type check (Neko)
+        run: haxelib run lime build neko -D desktop "-DORIGIN_ASSETS_PATH=$GITHUB_WORKSPACE/_build/origin-editor-build-assets"

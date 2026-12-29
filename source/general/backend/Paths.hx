@@ -466,6 +466,33 @@ class Paths
 			var modded:String = modFolders(relative);
 			if (FileSystem.exists(modded) && !FileSystem.isDirectory(modded))
 				return trackedPath(modded);
+
+			#if sys
+			// Last resort for charts whose mod folder is not the current one:
+			// look through every mod folder for videos/<name>.
+			if (!modded.startsWith('assets/shared/'))
+			{
+				var modsRoot:String = mods();
+				if (FileSystem.exists(modsRoot) && FileSystem.isDirectory(modsRoot))
+				{
+					var folders:Array<String>;
+					try
+					{
+						folders = FileSystem.readDirectory(modsRoot);
+					}
+					catch (e:Dynamic)
+					{
+						folders = [];
+					}
+					for (modFolder in folders)
+					{
+						var candidatePath:String = mods(modFolder + '/' + relative);
+						if (FileSystem.exists(candidatePath) && !FileSystem.isDirectory(candidatePath))
+							return trackedPath(candidatePath);
+					}
+				}
+			}
+			#end
 			#end
 
 			var assetPath:String = 'assets/videos/' + candidate;

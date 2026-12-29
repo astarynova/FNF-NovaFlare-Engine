@@ -34,7 +34,7 @@ class VideoEvents
 	{
 		return switch (normalizeEventName(eventName))
 		{
-			case 'playvideo', 'videoplay', 'playvideoevent', 'playfullscreenvideo':
+			case 'playvideo', 'videoplay', 'playvideoevent', 'playfullscreenvideo', 'video', 'startvideo', 'playcutscene', 'playmovie':
 				OVERLAY;
 			case 'bgvideo', 'backgroundvideo', 'videobg', 'videobackground', 'playbgvideo', 'bgvideoplay':
 				BACKGROUND;

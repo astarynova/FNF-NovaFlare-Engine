@@ -1322,6 +1322,15 @@ class PlayState extends MusicBeatState
 			return false;
 		}
 
+		if (Paths.resolveVideo(videoName) == null)
+		{
+			trace('Video event "' + eventName + '": video not found: ' + videoName);
+			#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
+			addTextToDebug('Video event "' + eventName + '": video not found: ' + videoName, FlxColor.RED);
+			#end
+			return false;
+		}
+
 		final options = VideoEvents.parse(eventName, value2);
 		final video:VideoSprite = startVideo(videoName, true, options.skip, options.loop, true);
 		if (video == null)
@@ -3407,16 +3416,27 @@ class PlayState extends MusicBeatState
 	{
 		if (endingSong || isDead)
 			return;
-		// Mods that ship a working event script (custom_events/Play Video.lua,
-		// scripts/PlayVideo.hx, ...) keep control, so video events never play twice.
-		if (hasScriptVideoHandler(eventName))
-			return;
-
 		#if VIDEOS_ALLOWED
 		if (VideoEvents.isStopEvent(eventName))
+		{
 			stopVideo(true);
-		else
-			playVideoEvent(value1, value2, eventName);
+			return;
+		}
+		if (hasScriptVideoHandler(eventName))
+		{
+			// Let the mod's own event script try first. If it did not start a
+			// video (missing/broken script), the built-in video takes over.
+			new FlxTimer().start(0.05, function(_:FlxTimer)
+			{
+				if (endingSong || isDead)
+					return;
+				if (videoCutscene != null || managedEventVideo != null)
+					return;
+				playVideoEvent(value1, value2, eventName);
+			}, 1);
+			return;
+		}
+		playVideoEvent(value1, value2, eventName);
 		#end
 	}
 
