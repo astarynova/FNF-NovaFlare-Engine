@@ -154,7 +154,7 @@ class LuaUtils
 			}
 			if (index != null)
 				return target[index];
-			return target[key];
+			return Reflect.getProperty(target, key);
 		}
 		if (allowMaps && isMap(target))
 			return target.get(key);
@@ -181,7 +181,7 @@ class LuaUtils
 			if (index != null)
 				target[index] = value;
 			else
-				target[key] = value;
+				Reflect.setProperty(target, key, value);
 			return;
 		}
 		if (allowMaps && isMap(target))
