@@ -40,6 +40,8 @@ class CoolUtil
 
 	inline public static function colorFromString(color:String):FlxColor
 	{
+		if (color == null)
+			return FlxColor.WHITE;
 		var hideChars = ~/[\t\n\r]/;
 		var color:String = hideChars.split(color).join('').trim();
 		if (color.startsWith('0x'))

@@ -53,8 +53,11 @@ class ReflectionFunctions
 		});
 		funk.set("getPropertyFromClass", function(classVar:String, variable:String, ?allowMaps:Bool = false)
 		{
+			var rawClassVar:String = classVar;
 			classVar = classRepoint(classVar);
 			var myClass:Dynamic = Type.resolveClass(classVar);
+			if (myClass == null && Iris.proxyImports.exists(rawClassVar))
+				myClass = Iris.proxyImports.get(rawClassVar);
 			variable = varRepoint(classVar, variable);
 			
 			if (myClass == null)
@@ -74,18 +77,21 @@ class ReflectionFunctions
 			var split:Array<String> = variable.split('.');
 			if (split.length > 1)
 			{
-				var obj:Dynamic = LuaUtils.getVarInArray(myClass, split[0], allowMaps);
+				var obj:Dynamic = getClassValue(myClass, split[0], allowMaps);
 				for (i in 1...split.length - 1)
 					obj = LuaUtils.getVarInArray(obj, split[i], allowMaps);
 
 				return LuaUtils.getVarInArray(obj, split[split.length - 1], allowMaps);
 			}
-			return LuaUtils.getVarInArray(myClass, variable, allowMaps);
+			return getClassValue(myClass, variable, allowMaps);
 		});
 		funk.set("setPropertyFromClass", function(classVar:String, variable:String, value:Dynamic, ?allowMaps:Bool = false)
 		{
+			var rawClassVar:String = classVar;
 			classVar = classRepoint(classVar);
 			var myClass:Dynamic = Type.resolveClass(classVar);
+			if (myClass == null && Iris.proxyImports.exists(rawClassVar))
+				myClass = Iris.proxyImports.get(rawClassVar);
 			variable = varRepoint(classVar, variable);
 
 			if (myClass == null)
@@ -97,7 +103,7 @@ class ReflectionFunctions
 			var split:Array<String> = variable.split('.');
 			if (split.length > 1)
 			{
-				var obj:Dynamic = LuaUtils.getVarInArray(myClass, split[0], allowMaps);
+				var obj:Dynamic = getClassValue(myClass, split[0], allowMaps);
 				for (i in 1...split.length - 1)
 					obj = LuaUtils.getVarInArray(obj, split[i], allowMaps);
 
@@ -249,6 +255,24 @@ class ReflectionFunctions
 				retStr += '::$className';
 			return retStr;
 		});
+	}
+
+	static function getClassValue(myClass:Dynamic, variable:String, allowMaps:Bool = false):Dynamic
+	{
+		var value:Dynamic = LuaUtils.getVarInArray(myClass, variable, allowMaps);
+		if (value == null && myClass != null)
+		{
+			// Static getters are methods on the class in hxcpp and are not always
+			// reachable through Reflect.getProperty.
+			try
+			{
+				var getter:Dynamic = Reflect.field(myClass, 'get_' + variable);
+				if (getter != null && Reflect.isFunction(getter))
+					value = Reflect.callMethod(myClass, getter, []);
+			}
+			catch (e:Dynamic) {}
+		}
+		return value;
 	}
 
 	static function varRepoint(className:String, variable:String):String

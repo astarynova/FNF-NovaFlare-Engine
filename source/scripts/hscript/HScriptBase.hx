@@ -361,6 +361,12 @@ class HScriptBase
 		interp.variables.set('boyfriendGroup', PlayState.instance.boyfriendGroup);
 		interp.variables.set('dadGroup', PlayState.instance.dadGroup);
 		interp.variables.set('gfGroup', PlayState.instance.gfGroup);
+		interp.variables.set('BF_X', PlayState.instance.BF_X);
+		interp.variables.set('BF_Y', PlayState.instance.BF_Y);
+		interp.variables.set('DAD_X', PlayState.instance.DAD_X);
+		interp.variables.set('DAD_Y', PlayState.instance.DAD_Y);
+		interp.variables.set('GF_X', PlayState.instance.GF_X);
+		interp.variables.set('GF_Y', PlayState.instance.GF_Y);
 		#end
 	}
 
@@ -397,6 +403,7 @@ class HScriptBase
 		interp.variables.set('ClientPrefs', ClientPrefs);
 		interp.variables.set('Character', Character);
 		interp.variables.set('Alphabet', Alphabet);
+		interp.variables.set('Main', Main);
 		interp.variables.set('CustomSubstate', scripts.lua.CustomSubstate);
 		#if (!flash && sys)
 		interp.variables.set('FlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);
@@ -676,7 +683,12 @@ end
 				if (libPackage.length > 0)
 					str = libPackage + '.';
 
-				funk.hscriptBase.variables.set(libName, Type.resolveClass(str + libName));
+				var resolved:Dynamic = null;
+				if (Iris.proxyImports.exists(str + libName))
+					resolved = Iris.proxyImports.get(str + libName);
+				if (resolved == null)
+					resolved = Type.resolveClass(str + libName);
+				funk.hscriptBase.variables.set(libName, resolved);
 			}
 			catch (e:Dynamic)
 			{

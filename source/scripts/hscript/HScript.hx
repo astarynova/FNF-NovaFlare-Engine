@@ -83,6 +83,29 @@ class HScript implements ISharedScript {
 			instances.set(this.withoutExtension, this);
 	}
 
+	public function syncPlayStateGlobals(): Void {
+		final playState = PlayState.instance;
+		if (!active || interp == null || playState == null)
+			return;
+		try {
+			set('boyfriend', playState.boyfriend);
+			set('dad', playState.dad);
+			set('gf', playState.gf);
+			set('boyfriendGroup', playState.boyfriendGroup);
+			set('dadGroup', playState.dadGroup);
+			set('gfGroup', playState.gfGroup);
+			set('boyfriendName', playState.boyfriend != null ? playState.boyfriend.curCharacter : '');
+			set('dadName', playState.dad != null ? playState.dad.curCharacter : '');
+			set('gfName', playState.gf != null ? playState.gf.curCharacter : '');
+			set('BF_X', playState.BF_X);
+			set('BF_Y', playState.BF_Y);
+			set('DAD_X', playState.DAD_X);
+			set('DAD_Y', playState.DAD_Y);
+			set('GF_X', playState.GF_X);
+			set('GF_Y', playState.GF_Y);
+		} catch (e: Dynamic) {}
+	}
+
 	public function execute(): Dynamic {
 		var ret: Dynamic = null;
 		if (active && expr != null && !loaded) {
@@ -132,6 +155,7 @@ class HScript implements ISharedScript {
 	public function call(name: String, ?args: Array<Dynamic>, ?excludeVar: Bool = true): Dynamic {
 		var ret: Dynamic = null;
 		if (active && exists(name)) {
+			syncPlayStateGlobals();
 			final func = get(name);
 			if ((checkType(name) == "func" || excludeVar) && Reflect.isFunction(func)) {
 				try {
@@ -276,6 +300,13 @@ class HScript implements ISharedScript {
 
 	@:noCompletion
 	private function _importHandler(s: String, as: String, ?star: Bool): Bool {
+		if (!star && Iris.proxyImports.exists(s)) {
+			final proxy = Iris.proxyImports.get(s);
+			if (proxy != null) {
+				this.interp.imports.set((as != null && as.trim() != "" ? as : Tools.last(s.split("."))), proxy);
+				return true;
+			}
+		}
 		var path: String = #if MODS_ALLOWED Paths.mods() + #end
 		s.replace(".", "/");
 		if (instances.exists(path)) {
@@ -392,7 +423,7 @@ class HScript implements ISharedScript {
 			});
 
 			if (parent is PlayState) {
-				cast(parent, PlayState).provideSongScriptGlobals(set);
+				cast(parent, PlayState).provideSongScriptGlobals(set, true);
 				set('debugPrint', function(text: String, ?color: FlxColor = null) {
 					if (color == null)
 						color = FlxColor.WHITE;
@@ -439,7 +470,12 @@ class HScript implements ISharedScript {
 						if (libPackage.length > 0)
 							str = libPackage + '.';
 
-						set(libName, Type.resolveClass(str + libName));
+						var resolved: Dynamic = null;
+						if (Iris.proxyImports.exists(str + libName))
+							resolved = Iris.proxyImports.get(str + libName);
+						if (resolved == null)
+							resolved = Type.resolveClass(str + libName);
+						set(libName, resolved);
 					} catch (e:Error) {
 						Iris.error(Printer.errorToString(e, false), this.interp.posInfos());
 					}
@@ -490,6 +526,8 @@ class HScript implements ISharedScript {
 
 				set('game', FlxG.state);
 				set('controls', Controls.instance);
+				set('Main', Main);
+				syncPlayStateGlobals();
 			}
 		}
 

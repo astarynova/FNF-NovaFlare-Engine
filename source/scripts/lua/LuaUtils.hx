@@ -47,32 +47,8 @@ class LuaUtils
 			return null;
 
 		var playState = PlayState.instance;
-		var splitProps:Array<String> = variable.split('[');
-		if (splitProps.length > 1)
-		{
-			var target:Dynamic = null;
-			if (playState != null && playState.variables != null && playState.variables.exists(splitProps[0]))
-			{
-				var retVal:Dynamic = playState.variables.get(splitProps[0]);
-				if (retVal != null)
-					target = retVal;
-			}
-			else if (instance != null)
-				target = Reflect.getProperty(instance, splitProps[0]);
-
-			for (i in 1...splitProps.length)
-			{
-				if (target == null)
-					return null;
-
-				var j:Dynamic = splitProps[i].substr(0, splitProps[i].length - 1);
-				if (i >= splitProps.length - 1) // Last array
-					target[j] = value;
-				else // Anything else
-					target = target[j];
-			}
-			return target;
-		}
+		if (variable.indexOf('[') >= 0)
+			return setPathInArray(instance, parsePathTokens(variable), value, playState, allowMaps);
 
 		if (instance != null && allowMaps && isMap(instance))
 		{
@@ -98,29 +74,8 @@ class LuaUtils
 			return null;
 
 		var playState = PlayState.instance;
-		var splitProps:Array<String> = variable.split('[');
-		if (splitProps.length > 1)
-		{
-			var target:Dynamic = null;
-			if (playState != null && playState.variables != null && playState.variables.exists(splitProps[0]))
-			{
-				var retVal:Dynamic = playState.variables.get(splitProps[0]);
-				if (retVal != null)
-					target = retVal;
-			}
-			else if (instance != null)
-				target = Reflect.getProperty(instance, splitProps[0]);
-
-			for (i in 1...splitProps.length)
-			{
-				if (target == null)
-					return null;
-
-				var j:Dynamic = splitProps[i].substr(0, splitProps[i].length - 1);
-				target = target[j];
-			}
-			return target;
-		}
+		if (variable.indexOf('[') >= 0)
+			return getPathFromArray(instance, parsePathTokens(variable), playState, allowMaps);
 
 		if (instance != null && allowMaps && isMap(instance))
 		{
@@ -137,6 +92,156 @@ class LuaUtils
 		if (instance == null)
 			return null;
 		return Reflect.getProperty(instance, variable);
+	}
+
+	static function parsePathTokens(variable:String):Array<Dynamic>
+	{
+		var tokens:Array<Dynamic> = [];
+		var i:Int = 0;
+		var length:Int = variable.length;
+		while (i < length)
+		{
+			var c:String = variable.charAt(i);
+			if (c == '.')
+			{
+				i++;
+				continue;
+			}
+			if (c == '[')
+			{
+				var close:Int = variable.indexOf(']', i + 1);
+				if (close < 0)
+					break;
+				var indexToken:Array<Dynamic> = [true, variable.substring(i + 1, close)];
+				tokens.push(indexToken);
+				i = close + 1;
+				continue;
+			}
+			var start:Int = i;
+			while (i < length)
+			{
+				var ch:String = variable.charAt(i);
+				if (ch == '.' || ch == '[' || ch == ']')
+					break;
+				i++;
+			}
+			if (i > start)
+			{
+				var propertyToken:Array<Dynamic> = [false, variable.substring(start, i)];
+				tokens.push(propertyToken);
+			}
+			else
+				i++;
+		}
+		return tokens;
+	}
+
+	static function readPathToken(target:Dynamic, token:Array<Dynamic>, allowMaps:Bool):Dynamic
+	{
+		if (target == null)
+			return null;
+		var isIndex:Bool = token[0];
+		var key:String = token[1];
+		if (isIndex)
+		{
+			var index:Null<Int> = Std.parseInt(key);
+			if (Std.isOfType(target, FlxTypedGroup))
+			{
+				if (index == null)
+					return null;
+				var members:Array<Dynamic> = Reflect.getProperty(target, 'members');
+				return members[index];
+			}
+			if (index != null)
+				return target[index];
+			return target[key];
+		}
+		if (allowMaps && isMap(target))
+			return target.get(key);
+		return Reflect.getProperty(target, key);
+	}
+
+	static function writePathToken(target:Dynamic, token:Array<Dynamic>, value:Dynamic, allowMaps:Bool):Void
+	{
+		if (target == null)
+			return;
+		var isIndex:Bool = token[0];
+		var key:String = token[1];
+		if (isIndex)
+		{
+			var index:Null<Int> = Std.parseInt(key);
+			if (Std.isOfType(target, FlxTypedGroup))
+			{
+				if (index == null)
+					return;
+				var members:Array<Dynamic> = Reflect.getProperty(target, 'members');
+				members[index] = value;
+				return;
+			}
+			if (index != null)
+				target[index] = value;
+			else
+				target[key] = value;
+			return;
+		}
+		if (allowMaps && isMap(target))
+			target.set(key, value);
+		else
+			Reflect.setProperty(target, key, value);
+	}
+
+	static function getPathFromArray(instance:Dynamic, tokens:Array<Dynamic>, playState:PlayState, allowMaps:Bool):Dynamic
+	{
+		if (tokens.length == 0)
+			return null;
+		var target:Dynamic = null;
+		var first:Array<Dynamic> = tokens[0];
+		if (!first[0] && playState != null && playState.variables != null && playState.variables.exists(first[1]))
+			target = playState.variables.get(first[1]);
+		else if (!first[0] && instance != null)
+			target = Reflect.getProperty(instance, first[1]);
+		else
+			target = instance;
+
+		var start:Int = first[0] ? 0 : 1;
+		if (!first[0] && target == null)
+			return null;
+		for (i in start...tokens.length)
+		{
+			if (target == null)
+				return null;
+			target = readPathToken(target, tokens[i], allowMaps);
+		}
+		return target;
+	}
+
+	static function setPathInArray(instance:Dynamic, tokens:Array<Dynamic>, value:Dynamic, playState:PlayState, allowMaps:Bool):Dynamic
+	{
+		if (tokens.length == 0)
+			return null;
+		var first:Array<Dynamic> = tokens[0];
+		if (!first[0] && tokens.length == 1)
+			return setVarInArray(instance, first[1], value, allowMaps);
+
+		var target:Dynamic = null;
+		if (!first[0] && playState != null && playState.variables != null && playState.variables.exists(first[1]))
+			target = playState.variables.get(first[1]);
+		else if (!first[0] && instance != null)
+			target = Reflect.getProperty(instance, first[1]);
+		else
+			target = instance;
+
+		var start:Int = first[0] ? 0 : 1;
+		for (i in start...tokens.length - 1)
+		{
+			if (target == null)
+				return null;
+			target = readPathToken(target, tokens[i], allowMaps);
+		}
+		if (target == null)
+			return null;
+		writePathToken(target, tokens[tokens.length - 1], value, allowMaps);
+		return value;
 	}
 
 	public static function getModSetting(saveTag:String, ?modName:String = null)

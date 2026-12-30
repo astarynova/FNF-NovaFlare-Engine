@@ -16,6 +16,7 @@ class InitScriptData {
     public static function init() {
         
         //psychlua
+        Iris.proxyImports.set("Main", Main);
         Iris.proxyImports.set("psychlua.CallbackHandler", scripts.lua.CallbackHandler);
         Iris.proxyImports.set("psychlua.CustomSubstate", scripts.lua.CustomSubstate);
         Iris.proxyImports.set("psychlua.DebugLuaText", scripts.lua.DebugLuaText);

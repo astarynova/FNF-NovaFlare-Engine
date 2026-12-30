@@ -172,6 +172,8 @@ class PlayState extends MusicBeatState
 	public static var curStage:String = '';
 	public static var stageUI:String = "normal";
 	public static var isPixelStage(get, never):Bool;
+	/** True when a UMM multiplayer character is selected for this playthrough. */
+	public static var forceCharacters:Bool = false;
 
 	@:noCompletion
 	static function get_isPixelStage():Bool
@@ -193,6 +195,24 @@ class PlayState extends MusicBeatState
 	public var dad:Character = null;
 	public var gf:Character = null;
 	public var boyfriend:Character = null;
+
+	// Psych Engine 0.6.x/0.7.x compatibility properties read by Lua scripts.
+	public var sicks(get, never):Int;
+	public var goods(get, never):Int;
+	public var bads(get, never):Int;
+	public var shits(get, never):Int;
+	public var camFollowPos(get, never):FlxObject;
+
+	@:noCompletion
+	function get_sicks():Int return ratingsData != null && ratingsData.length > 0 ? ratingsData[0].hits : 0;
+	@:noCompletion
+	function get_goods():Int return ratingsData != null && ratingsData.length > 1 ? ratingsData[1].hits : 0;
+	@:noCompletion
+	function get_bads():Int return ratingsData != null && ratingsData.length > 2 ? ratingsData[2].hits : 0;
+	@:noCompletion
+	function get_shits():Int return ratingsData != null && ratingsData.length > 3 ? ratingsData[3].hits : 0;
+	@:noCompletion
+	function get_camFollowPos():FlxObject return camFollow;
 
 	public var notes:FlxTypedGroup<Note>;
 	public var killNotes:Array<Note> = [];
@@ -623,6 +643,7 @@ class PlayState extends MusicBeatState
 			if (SONG.gfVersion == null || SONG.gfVersion.length < 1)
 				SONG.gfVersion = 'gf'; // Fix for the Chart Editor
 			gf = new Character(0, 0, SONG.gfVersion);
+			gfMap.set(gf.curCharacter, gf);
 			startCharacterPos(gf);
 			gf.scrollFactor.set(0.95, 0.95);
 			gfGroup.add(gf);
@@ -632,6 +653,7 @@ class PlayState extends MusicBeatState
 		var multiplayerCharacter:MultiplayerCharacterEntry = null;
 		if (!PlayState.isStoryMode)
 			multiplayerCharacter = MultiplayerCharacters.getSelectedEntry();
+		PlayState.forceCharacters = multiplayerCharacter != null;
 		final customOnOpponent:Bool = multiplayerCharacter != null && ClientPrefs.data.playOpponent;
 		var customLoaded:Bool = false;
 
@@ -642,6 +664,7 @@ class PlayState extends MusicBeatState
 			if (!customLoaded)
 				dad.changeCharacter(SONG.player2);
 		}
+		dadMap.set(dad.curCharacter, dad);
 		startCharacterPos(dad, true);
 		dadGroup.add(dad);
 		startCharacterScripts(dad.curCharacter);
@@ -653,6 +676,7 @@ class PlayState extends MusicBeatState
 			if (!customLoaded)
 				boyfriend.changeCharacter(SONG.player1);
 		}
+		boyfriendMap.set(boyfriend.curCharacter, boyfriend);
 		startCharacterPos(boyfriend);
 		boyfriendGroup.add(boyfriend);
 		startCharacterScripts(boyfriend.curCharacter);
@@ -1774,20 +1798,20 @@ class PlayState extends MusicBeatState
 
 	public dynamic function fullComboFunction()
 	{
-		var sicks:Int = ratingsData[0].hits;
-		var goods:Int = ratingsData[1].hits;
-		var bads:Int = ratingsData[2].hits;
-		var shits:Int = ratingsData[3].hits;
+		var sickCount:Int = ratingsData[0].hits;
+		var goodCount:Int = ratingsData[1].hits;
+		var badCount:Int = ratingsData[2].hits;
+		var shitCount:Int = ratingsData[3].hits;
 		var marvelous:Int = ClientPrefs.data.marvelousRating ? ratingsData[4].hits : 0;
 
 		ratingFC = "";
 		if (songMisses == 0)
 		{
-			if (bads > 0 || shits > 0)
+			if (badCount > 0 || shitCount > 0)
 				ratingFC = 'FC';
-			else if (goods > 0)
+			else if (goodCount > 0)
 				ratingFC = 'GFC';
-			else if (sicks > 0)
+			else if (sickCount > 0)
 				ratingFC = 'SFC';
 			else if (marvelous > 0)
 				ratingFC = 'MFC';
@@ -3838,6 +3862,9 @@ class PlayState extends MusicBeatState
 							boyfriend.active = true;
 							boyfriend.visible = true;
 							boyfriend.alpha = lastAlpha;
+							boyfriend.specialAnim = false;
+							boyfriend.heyTimer = 0;
+							boyfriend.dance();
 							iconP1.changeIcon(boyfriend.healthIcon);
 
 							if (oldBoyfriend != null && oldBoyfriend != boyfriend)
@@ -3879,6 +3906,9 @@ class PlayState extends MusicBeatState
 								gf.visible = false;
 							}
 							dad.alpha = lastAlpha;
+							dad.specialAnim = false;
+							dad.heyTimer = 0;
+							dad.dance();
 							iconP2.changeIcon(dad.healthIcon);
 
 							if (oldDad != null && oldDad != dad)
@@ -3904,6 +3934,9 @@ class PlayState extends MusicBeatState
 								gf.active = true;
 								gf.visible = true;
 								gf.alpha = lastAlpha;
+								gf.specialAnim = false;
+								gf.heyTimer = 0;
+								gf.dance();
 
 								if (oldGf != null && oldGf != gf)
 									parkCharacter(oldGf);
@@ -6214,6 +6247,10 @@ class PlayState extends MusicBeatState
 		setOnScripts('misses', songMisses);
 		setOnScripts('hits', songHits);
 		setOnScripts('combo', combo);
+		setOnScripts('sicks', sicks);
+		setOnScripts('goods', goods);
+		setOnScripts('bads', bads);
+		setOnScripts('shits', shits);
 
 		var ret:Dynamic = callOnScripts('onRecalculateRating', null, true);
 		if (ret != LuaUtils.Function_Stop)

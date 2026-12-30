@@ -555,7 +555,22 @@ class FunkinLua
 
 			if (leObj != null)
 			{
-				return LuaUtils.getTargetInstance().members.indexOf(leObj);
+				var instance = LuaUtils.getTargetInstance();
+				var directIndex:Int = instance.members.indexOf(leObj);
+				if (directIndex >= 0)
+					return directIndex;
+
+				// Objects inside a sub-group (notes, strums, splashes) report the
+				// order of their top-level group so mods can layer HUD objects
+				// relative to them.
+				var top = findTopLevelObject(instance, leObj);
+				if (top != null)
+				{
+					var topIndex:Int = instance.members.indexOf(top);
+					if (topIndex >= 0)
+						return topIndex;
+				}
+				return -1;
 			}
 			luaTrace("getObjectOrder: Object " + obj + " doesn't exist!", false, false, FlxColor.RED);
 			return -1;
@@ -571,8 +586,27 @@ class FunkinLua
 
 			if (leObj != null)
 			{
-				LuaUtils.getTargetInstance().remove(leObj, true);
-				LuaUtils.getTargetInstance().insert(position, leObj);
+				var instance = LuaUtils.getTargetInstance();
+				if (instance.members.indexOf(leObj) >= 0)
+				{
+					instance.remove(leObj, true);
+					instance.insert(position, leObj);
+					return;
+				}
+				var parent:Dynamic = findContainingGroup(instance, leObj);
+				if (parent != null)
+				{
+					var members:Array<Dynamic> = getGroupMembers(parent);
+					if (members != null && members.indexOf(leObj) >= 0)
+					{
+						members.remove(leObj);
+						var newPos:Int = position;
+						if (newPos < 0) newPos = 0;
+						if (newPos > members.length) newPos = members.length;
+						members.insert(newPos, leObj);
+						return;
+					}
+				}
 				return;
 			}
 			luaTrace("setObjectOrder: Object " + obj + " doesn't exist!", false, false, FlxColor.RED);
@@ -2155,6 +2189,54 @@ class FunkinLua
 		}
 
 		return v;
+		return null;
+	}
+
+	public static function getGroupMembers(group:Dynamic):Array<Dynamic>
+	{
+		if (group == null)
+			return null;
+		var members:Dynamic = Reflect.field(group, 'members');
+		if (members == null || !Std.isOfType(members, Array))
+			return null;
+		return cast members;
+	}
+
+	public static function findTopLevelObject(container:Dynamic, target:FlxBasic):FlxBasic
+	{
+		var members:Array<Dynamic> = getGroupMembers(container);
+		if (members == null)
+			return null;
+		for (member in members)
+		{
+			if (member == target)
+				return target;
+			if (Std.isOfType(member, FlxTypedGroup))
+			{
+				var found:FlxBasic = findTopLevelObject(member, target);
+				if (found != null)
+					return cast member;
+			}
+		}
+		return null;
+	}
+
+	public static function findContainingGroup(container:Dynamic, target:FlxBasic):Dynamic
+	{
+		var members:Array<Dynamic> = getGroupMembers(container);
+		if (members == null)
+			return null;
+		for (member in members)
+		{
+			if (member == target)
+				return container;
+			if (Std.isOfType(member, FlxTypedGroup))
+			{
+				var found:Dynamic = findContainingGroup(member, target);
+				if (found != null)
+					return found;
+			}
+		}
 		return null;
 	}
 
