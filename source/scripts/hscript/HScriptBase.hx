@@ -350,6 +350,20 @@ class HScriptBase
 	}
 	#end
 
+	public function syncPlayStateGlobals():Void
+	{
+		#if HSCRIPT_ALLOWED
+		if (interp == null || PlayState.instance == null)
+			return;
+		interp.variables.set('boyfriend', PlayState.instance.boyfriend);
+		interp.variables.set('dad', PlayState.instance.dad);
+		interp.variables.set('gf', PlayState.instance.gf);
+		interp.variables.set('boyfriendGroup', PlayState.instance.boyfriendGroup);
+		interp.variables.set('dadGroup', PlayState.instance.dadGroup);
+		interp.variables.set('gfGroup', PlayState.instance.gfGroup);
+		#end
+	}
+
 	public function get_variables()
 	{
 		return interp.variables;
@@ -390,6 +404,8 @@ class HScriptBase
 		interp.variables.set('ShaderFilter', openfl.filters.ShaderFilter);
 		interp.variables.set('StringTools', StringTools);
 		if (PlayState.instance != null) PlayState.instance.provideSongScriptGlobals(interp.variables.set, true);
+
+		syncPlayStateGlobals();
 
 		interp.variables.set('setVar', function(name:String, value:Dynamic)
 		{
@@ -535,6 +551,7 @@ class HScriptBase
 				try
 				{
 					HScriptBase.initHaxeModule(funk);
+					funk.hscriptBase.syncPlayStateGlobals();
 					#if (cpp && (windows || android))
 					nativeSnapshot = funk.hscriptBase.getNativeExecutionSnapshot(funk, call.label, codeToRun, funcToRun);
 					if (nativeSnapshot != null)

@@ -140,6 +140,38 @@ class FunkinLua
 		set('boyfriendName', PlayState.SONG.player1);
 		set('dadName', PlayState.SONG.player2);
 		set('gfName', PlayState.SONG.gfVersion);
+		set('boyfriend', 'boyfriend');
+		set('dad', 'dad');
+		set('gf', 'gf');
+		set('getCharPath', function(character:String)
+		{
+			if (PlayState.instance == null)
+				return '';
+			var target:Character = null;
+			switch (character == null ? '' : character.toLowerCase())
+			{
+				case 'dad' | 'opponent' | 'player2':
+					target = PlayState.instance.dad;
+				case 'gf' | 'girlfriend':
+					target = PlayState.instance.gf;
+				default:
+					target = PlayState.instance.boyfriend;
+			}
+			if (target == null)
+				return '';
+			if (target.multiplayerFolder != null && target.multiplayerFolder.length > 0)
+				return target.multiplayerFolder;
+			if (target.curCharacter != null && target.curCharacter.length > 0)
+			{
+				var path:String = Paths.getPath('characters/' + target.curCharacter + '.json', TEXT);
+				var slash:Int = path.lastIndexOf('/');
+				var backslash:Int = path.lastIndexOf('\\');
+				var cut:Int = slash > backslash ? slash : backslash;
+				if (cut > 0)
+					return path.substr(0, cut);
+			}
+			return '';
+		});
 
 		// Other settings
 		set('downscroll', ClientPrefs.data.downScroll);
@@ -2146,6 +2178,35 @@ class FunkinLua
 		{
 			luaTrace('Shader $name was already initialized!');
 			return true;
+		}
+
+		// Direct shader paths (for example mods/multiplayer/characters/<name>/TvEffect)
+		// are relative to the game folder rather than a shaders/ directory.
+		var direct:String = name.replace('\\', '/');
+		while (direct.indexOf('//') >= 0)
+			direct = direct.replace('//', '/');
+		if (direct.startsWith('./'))
+			direct = direct.substr(2);
+		if (direct.indexOf('/') >= 0)
+		{
+			var fragPath:String = direct;
+			var vertPath:String = direct;
+			if (direct.endsWith('.frag'))
+			{
+				vertPath = direct.substr(0, direct.length - 5) + '.vert';
+			}
+			else
+			{
+				fragPath += '.frag';
+				vertPath += '.vert';
+			}
+			var directFrag:String = FileSystem.exists(fragPath) ? File.getContent(fragPath) : null;
+			var directVert:String = FileSystem.exists(vertPath) ? File.getContent(vertPath) : null;
+			if (directFrag != null || directVert != null)
+			{
+				runtimeShaders.set(name, [directFrag, directVert]);
+				return true;
+			}
 		}
 
 		var foldersToCheck:Array<String> = [Paths.mods('shaders/')];

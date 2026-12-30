@@ -88,6 +88,8 @@ class Character extends FlxSprite
 
 	/** Folder name of the UMM-style multiplayer character loaded for the player. */
 	public var multiplayerName:String = '';
+	/** Folder path of the loaded UMM character, for scripts and relative assets. */
+	public var multiplayerFolder:String = '';
 	/** Absolute path of the multiplayer folder's healthicon.png, when it has one. */
 	public var multiplayerIconPath:String = null;
 	/** Taunt animation names for keys 1-4 (UMM character JSON `taunts`). */
@@ -305,6 +307,7 @@ class Character extends FlxSprite
 		if (json.animations == null) json.animations = [];
 
 		multiplayerName = '';
+		multiplayerFolder = '';
 		multiplayerIconPath = null;
 		taunts = [];
 		idleSuffix = '';
@@ -340,8 +343,9 @@ class Character extends FlxSprite
 				return false;
 
 			frames = loadedFrames;
-			curCharacter = 'mp-' + entry.name;
+			curCharacter = entry.name;
 			multiplayerName = entry.name;
+			multiplayerFolder = entry.folder != null ? entry.folder : '';
 			multiplayerIconPath = entry.iconPath;
 			custom = true;
 			Custom = true;
@@ -351,6 +355,7 @@ class Character extends FlxSprite
 		{
 			trace('Error loading multiplayer character "${entry.name}": $e');
 			multiplayerName = '';
+			multiplayerFolder = '';
 			multiplayerIconPath = null;
 			custom = false;
 			Custom = false;

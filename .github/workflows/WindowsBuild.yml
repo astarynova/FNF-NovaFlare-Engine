@@ -95,13 +95,18 @@ jobs:
         run: |
           $COMMIT_SHA = (git rev-parse --short HEAD)
           $CURRENT_VERSION = "${{ steps.get_version.outputs.current_version }}"
-          
+
+          # Keep compiler source/object paths short on long repository names.
+          subst X: "$env:GITHUB_WORKSPACE"
+          Set-Location X:\
+
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
             $NEW_VERSION = $CURRENT_VERSION -replace "-dev", "-$COMMIT_SHA"
             haxelib run lime build windows -Dcommit_sha=$COMMIT_SHA -Dbuild_number=$NEW_VERSION "-DORIGIN_ASSETS_PATH=$env:GITHUB_WORKSPACE/_build/origin-editor-build-assets"
           } else {
             haxelib run lime build windows -Dcommit_sha=$COMMIT_SHA -Dbuild_number=$CURRENT_VERSION "-DORIGIN_ASSETS_PATH=$env:GITHUB_WORKSPACE/_build/origin-editor-build-assets"
           }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           
       - name: Create Windows zip package
         shell: pwsh
