@@ -344,7 +344,7 @@ class PlayState extends MusicBeatState
 	// how big to stretch the pixel art assets
 	public static var daPixelZoom:Float = 6;
 
-	private var singAnimations:Array<String> = ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
+	public var singAnimations:Array<String> = ['singLEFT', 'singDOWN', 'singUP', 'singRIGHT'];
 
 	public var inCutscene:Bool = false;
 	public var skipCountdown:Bool = false;
@@ -6039,6 +6039,8 @@ class PlayState extends MusicBeatState
 			set('curStage', curStage);
 			set('seenCutscene', seenCutscene);
 			set('isStoryMode', isStoryMode);
+			set('leftSide', ClientPrefs.data.playOpponent);
+			set('playOpponent', ClientPrefs.data.playOpponent);
 			set('screenWidth', FlxG.width);
 			set('screenHeight', FlxG.height);
 			for (lane in 0...4) {

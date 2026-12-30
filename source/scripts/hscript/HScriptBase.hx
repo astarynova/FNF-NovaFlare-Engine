@@ -367,6 +367,11 @@ class HScriptBase
 		interp.variables.set('DAD_Y', PlayState.instance.DAD_Y);
 		interp.variables.set('GF_X', PlayState.instance.GF_X);
 		interp.variables.set('GF_Y', PlayState.instance.GF_Y);
+		interp.variables.set('leftSide', ClientPrefs.data.playOpponent);
+		interp.variables.set('playOpponent', ClientPrefs.data.playOpponent);
+		interp.variables.set('camGame', PlayState.instance.camGame);
+		interp.variables.set('camHUD', PlayState.instance.camHUD);
+		interp.variables.set('camOther', PlayState.instance.camOther);
 		#end
 	}
 
@@ -404,6 +409,12 @@ class HScriptBase
 		interp.variables.set('Character', Character);
 		interp.variables.set('Alphabet', Alphabet);
 		interp.variables.set('Main', Main);
+		interp.variables.set('Std', Std);
+		interp.variables.set('Type', Type);
+		interp.variables.set('Reflect', Reflect);
+		interp.variables.set('addBehindGF', function(obj:FlxBasic) { if (PlayState.instance != null) PlayState.instance.addBehindGF(obj); });
+		interp.variables.set('addBehindBF', function(obj:FlxBasic) { if (PlayState.instance != null) PlayState.instance.addBehindBF(obj); });
+		interp.variables.set('addBehindDad', function(obj:FlxBasic) { if (PlayState.instance != null) PlayState.instance.addBehindDad(obj); });
 		interp.variables.set('CustomSubstate', scripts.lua.CustomSubstate);
 		#if (!flash && sys)
 		interp.variables.set('FlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);

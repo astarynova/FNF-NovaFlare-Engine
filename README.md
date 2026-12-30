@@ -55,7 +55,7 @@ This fork can load UMM-style multiplayer characters from `mods/multiplayer/chara
 
 ## Chart Format Compatibility
 
-Charts with an explicit format marker other than legacy (for example `psych_v1`, `psych_v1_convert` or `psych_legacy`) are read with absolute lanes, so each note stays on the player or opponent side instead of following `mustHitSection`. Only wrapped `{"song":...}` charts without any format field use the old relative lanes. The pause menu's **Change Ver** option forces the other lane interpretation when a chart is still detected wrong.
+Charts with an explicit `psych_v1` (or `psych_v1_convert`) format marker are read with absolute lanes, so each note stays on the player or opponent side instead of following `mustHitSection`. Charts marked `psych_legacy`, and wrapped `{"song":...}` charts without any format field, use the old relative lanes. The pause menu's **Change Ver** option forces the other lane interpretation when a chart is still detected wrong.
 
 ## Hscript Upgrade
 

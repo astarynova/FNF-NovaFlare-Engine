@@ -103,6 +103,11 @@ class HScript implements ISharedScript {
 			set('DAD_Y', playState.DAD_Y);
 			set('GF_X', playState.GF_X);
 			set('GF_Y', playState.GF_Y);
+			set('leftSide', ClientPrefs.data.playOpponent);
+			set('playOpponent', ClientPrefs.data.playOpponent);
+			set('camGame', playState.camGame);
+			set('camHUD', playState.camHUD);
+			set('camOther', playState.camOther);
 		} catch (e: Dynamic) {}
 	}
 
@@ -357,6 +362,9 @@ class HScript implements ISharedScript {
 		set('FileSystem', FileSystem);
 		#end
 		set("Json", haxe.Json);
+		set('Std', Std);
+		set('Type', Type);
+		set('Reflect', Reflect);
 		set('FlxG', flixel.FlxG);
 		set('FlxMath', flixel.math.FlxMath);
 		set('FlxSprite', flixel.FlxSprite);
@@ -423,7 +431,11 @@ class HScript implements ISharedScript {
 			});
 
 			if (parent is PlayState) {
-				cast(parent, PlayState).provideSongScriptGlobals(set, true);
+				final playState = cast(parent, PlayState);
+				set('camGame', playState.camGame);
+				set('camHUD', playState.camHUD);
+				set('camOther', playState.camOther);
+				playState.provideSongScriptGlobals(set, true);
 				set('debugPrint', function(text: String, ?color: FlxColor = null) {
 					if (color == null)
 						color = FlxColor.WHITE;
@@ -527,6 +539,9 @@ class HScript implements ISharedScript {
 				set('game', FlxG.state);
 				set('controls', Controls.instance);
 				set('Main', Main);
+				set('addBehindGF', function(obj:FlxBasic) { if (PlayState.instance != null) PlayState.instance.addBehindGF(obj); });
+				set('addBehindBF', function(obj:FlxBasic) { if (PlayState.instance != null) PlayState.instance.addBehindBF(obj); });
+				set('addBehindDad', function(obj:FlxBasic) { if (PlayState.instance != null) PlayState.instance.addBehindDad(obj); });
 				syncPlayStateGlobals();
 			}
 		}

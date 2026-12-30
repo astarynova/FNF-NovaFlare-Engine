@@ -590,7 +590,10 @@ class FunkinLua
 				if (instance.members.indexOf(leObj) >= 0)
 				{
 					instance.remove(leObj, true);
-					instance.insert(position, leObj);
+					var directPos:Int = position;
+					if (directPos < 0) directPos = 0;
+					if (directPos > instance.members.length) directPos = instance.members.length;
+					instance.insert(directPos, leObj);
 					return;
 				}
 				var parent:Dynamic = findContainingGroup(instance, leObj);
@@ -2211,7 +2214,7 @@ class FunkinLua
 		{
 			if (member == target)
 				return target;
-			if (Std.isOfType(member, FlxTypedGroup))
+			if (getGroupMembers(member) != null)
 			{
 				var found:FlxBasic = findTopLevelObject(member, target);
 				if (found != null)
@@ -2230,7 +2233,7 @@ class FunkinLua
 		{
 			if (member == target)
 				return container;
-			if (Std.isOfType(member, FlxTypedGroup))
+			if (getGroupMembers(member) != null)
 			{
 				var found:Dynamic = findContainingGroup(member, target);
 				if (found != null)

@@ -265,8 +265,9 @@ class Song
 	 *  - 'legacy'：相对 lane，note[1] 相对 mustHitSection 那一侧（0.7.x / legacy 编辑器输出）
 	 *  - 'absolute'：绝对 lane，0..cols-1 玩家侧、cols.. 对手侧（psych_v1）
 	 *
-	 * 由 parseJSON 优先按已知 format 判定：带未知 format 标记的谱面按绝对 lane，
-	 * 只有无 format 的 {"song":...} 老谱面才按 legacy 相对 lane；强制引擎版本优先于以上判定。
+	 * 由 parseJSON 优先按已知 format 判定：psych_legacy 等旧格式按 legacy 相对 lane，
+	 * 带其它未知 format 标记的谱面按绝对 lane，无 format 的 {"song":...} 老谱面按 legacy；
+	 * 强制引擎版本优先于以上判定。
 	 */
 	public static var chartLaneSemantics:String = 'absolute';
 
@@ -403,9 +404,7 @@ class Song
 			if (formatFamily != null)
 				songJson.format = cast rootFormat;
 		}
-		// 只有不带任何 format 标记的包裹谱面才按旧版 0.7.x 相对 lane 处理；
-		// 带未知 format（如 psych_legacy）的包裹谱面按新版绝对 lane 处理，
-		// 否则音符归属会被 mustHitSection 带着走。
+		// psych_legacy（旧版转换器/legacy 编辑器输出）使用相对 lane，见 getFormatFamily。
 		// Wrapped exports from this importer retain section-relative lanes despite the v1 marker.
 		if (hasWrapper && fmt == 'psych_v1_convert'
 			&& Reflect.field(songJson, 'generatedBy') == 'Psych Engine v1.0.4 - Chart Editor V-Slice Importer')
@@ -456,10 +455,12 @@ class Song
 	{
 		if (!Std.isOfType(marker, String)) return null;
 		var format:String = StringTools.trim(cast marker).toLowerCase();
-		// psych_legacy 是转换工具写在已转换为绝对 lane 的谱面上的来源标记（类似 psych_v1_convert）。
-		if (format.startsWith('psych_v1') || format == 'psych_legacy' || format == 'pe-1.0.x' || format == 'pe-1.0.4' || format == 'pe-1.0')
+		if (format.startsWith('psych_v1') || format == 'pe-1.0.x' || format == 'pe-1.0.4' || format == 'pe-1.0')
 			return 'Pe-1.0.x';
-		return (format == 'pe-0.7.3' || format == 'pe-0.7.x') ? 'Pe-0.7.3' : null;
+		// psych_legacy is written by legacy-format converters (0.7.x relative lanes).
+		if (format == 'psych_legacy' || format == 'pe-0.7.3' || format == 'pe-0.7.x')
+			return 'Pe-0.7.3';
+		return null;
 	}
 
 	public static function castVersion(songJson:SwagSong):SwagSong
