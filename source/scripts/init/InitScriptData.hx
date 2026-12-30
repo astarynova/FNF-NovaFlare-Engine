@@ -8,6 +8,9 @@ import scripts.lua.*;
 import vlc.MP4Handler; //2.5.0-2.5.1
 import VideoHandler; //2.6.0-2.6.1
 import hxcodec.flixel.FlxVideo; //3.0.0-3.0.1
+#if (VIDEOS_ALLOWED && hxvlc)
+import general.objects.HxCodecVideoCompat;
+#end
 
 class InitScriptData {
     public static function init() {
@@ -32,7 +35,7 @@ class InitScriptData {
         Iris.proxyImports.set("vlc.MP4Handler", MP4Handler);
         Iris.proxyImports.set("VideoHandler", VideoHandler);
         Iris.proxyImports.set("hxcodec.VideoHandler", VideoHandler);
-        Iris.proxyImports.set("hxcodec.flixel.FlxVideo", FlxVideo);
+        Iris.proxyImports.set("hxcodec.flixel.FlxVideo", #if (VIDEOS_ALLOWED && hxvlc) HxCodecVideoCompat #else FlxVideo #end);
         #if hxvlc
         Iris.proxyImports.set("hxvlc.flixel.FlxVideo", hxvlc.flixel.FlxVideo);
         Iris.proxyImports.set("hxvlc.flixel.FlxVideoSprite", hxvlc.flixel.FlxVideoSprite);

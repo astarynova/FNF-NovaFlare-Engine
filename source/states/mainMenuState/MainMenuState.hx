@@ -45,7 +45,7 @@ class MainMenuState extends MusicBeatState
 {
 	public static var psychEngineVersion:String = '0.7.3';
 	public static var novaFlareEngineDataVersion:Float = 4.3;
-	public static var novaFlareEngineVersion:String = '1.2.5-Christmas';
+	public static var novaFlareEngineVersion:String = '1.2.5';
 	public static var novaFlareEngineCommit:String =
 	    #if commit_sha
             haxe.macro.Compiler.getDefine("commit_sha");
@@ -240,7 +240,7 @@ class MainMenuState extends MusicBeatState
 			});
 		}
 
-		var versionShit:FlxText = new FlxText(12, FlxG.height - 44, 600, Language.get('novaFlareEngine', 'mainmenu') + " v " + novaFlareEngineVersion + " (nightspphire's fork)", 12);
+		var versionShit:FlxText = new FlxText(12, FlxG.height - 44, 600, "NF Engine v" + novaFlareEngineVersion + " nightspphire’s fork", 12);
 		versionShit.scrollFactor.set();
 		versionShit.setFormat(Paths.font(Language.get('fontName', 'main') + '.ttf'), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		versionShit.antialiasing = ClientPrefs.data.antialiasing;

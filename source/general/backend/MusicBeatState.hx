@@ -10,6 +10,7 @@ import general.shaders.ColorblindFilter;
 
 #if hxvlc
 import VideoHandler;
+import hxcodec.flixel.FlxVideo as HxCodecVideo;
 #end
 
 class MusicBeatState extends FlxUIState
@@ -158,6 +159,28 @@ class MusicBeatState extends FlxUIState
 					FlxG.log.warn('Could not dispose script video: $e');
 				}
 			}
+		}
+
+		// hxCodec-style FlxVideo instances add themselves to FlxG.game directly.
+		// Remove any still there so a stopped video from a finished song cannot
+		// stay over the next song and hide newly created videos.
+		var i:Int = FlxG.game.numChildren - 1;
+		while (i >= 0)
+		{
+			final child = FlxG.game.getChildAt(i);
+			if (child != null && Std.isOfType(child, HxCodecVideo))
+			{
+				final scriptVideo:HxCodecVideo = cast child;
+				try
+				{
+					scriptVideo.stop();
+					scriptVideo.dispose();
+				}
+				catch (e:Dynamic) {}
+				if (FlxG.game.contains(scriptVideo))
+					FlxG.game.removeChild(scriptVideo);
+			}
+			i--;
 		}
 		#end
 

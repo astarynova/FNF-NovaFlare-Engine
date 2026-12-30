@@ -406,6 +406,10 @@ class Song
 		// 只有不带任何 format 标记的包裹谱面才按旧版 0.7.x 相对 lane 处理；
 		// 带未知 format（如 psych_legacy）的包裹谱面按新版绝对 lane 处理，
 		// 否则音符归属会被 mustHitSection 带着走。
+		// Wrapped exports from this importer retain section-relative lanes despite the v1 marker.
+		if (hasWrapper && fmt == 'psych_v1_convert'
+			&& Reflect.field(songJson, 'generatedBy') == 'Psych Engine v1.0.4 - Chart Editor V-Slice Importer')
+			formatFamily = 'Pe-0.7.3';
 		final format = formatFamily != null ? formatFamily : ((hasWrapper && !hasExplicitFormat) ? 'Pe-0.7.3' : 'Pe-1.0.x');
 		detectedFormat = format;
 		if (onDetectedFormat != null) onDetectedFormat(format);

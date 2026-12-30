@@ -78,6 +78,10 @@ class Character extends FlxSprite
 	public var healthColorArray:Array<Int> = [255, 0, 0];
 
 	public var missingCharacter:Bool = false;
+	/** True when the character was loaded from mod files rather than base shared assets. */
+	public var custom:Bool = false;
+	/** Compatibility alias used by several Lua/HScript mods. */
+	public var Custom:Bool = false;
 	// public var missingText:FlxText;
 	public var hasMissAnimations:Bool = false;
 	public var vocalsFile:String = '';
@@ -127,6 +131,9 @@ class Character extends FlxSprite
 		animationsArray = [];
 		animOffsets = [];
 		curCharacter = character;
+		custom = false;
+		Custom = false;
+		missingCharacter = false;
 		var characterPath:String = 'characters/$character.json';
 
 		var path:String = Paths.getPath(characterPath, TEXT);
@@ -141,6 +148,11 @@ class Character extends FlxSprite
 			missingCharacter = true;
 			// missingText = new FlxText(0, 0, 300, 'ERROR:\n$character.json', 16);
 			// missingText.alignment = CENTER;
+		}
+		else
+		{
+			custom = path != Paths.getSharedPath(characterPath);
+			Custom = custom;
 		}
 
 		try
@@ -303,6 +315,8 @@ class Character extends FlxSprite
 		idleSuffix = '';
 		isAnimateAtlas = false;
 		missingCharacter = false;
+		custom = false;
+		Custom = false;
 		animationsArray = [];
 		animOffsets = [];
 		scale.set(1, 1);
@@ -334,6 +348,8 @@ class Character extends FlxSprite
 			curCharacter = 'mp-' + entry.name;
 			multiplayerName = entry.name;
 			multiplayerIconPath = entry.iconPath;
+			custom = true;
+			Custom = true;
 			applyCharacterJson(json);
 		}
 		catch (e:Dynamic)
@@ -341,6 +357,8 @@ class Character extends FlxSprite
 			trace('Error loading multiplayer character "${entry.name}": $e');
 			multiplayerName = '';
 			multiplayerIconPath = null;
+			custom = false;
+			Custom = false;
 			return false;
 		}
 
@@ -416,7 +434,8 @@ class Character extends FlxSprite
 		else if (isPlayer)
 			holdTimer = 0;
 
-		if (!isPlayer
+		// In opponent mode the right-side sprite still has isPlayer set, but the bot sings for it.
+		if ((!isPlayer || (ClientPrefs.data.playOpponent && games.PlayState.instance != null && games.PlayState.instance.boyfriend == this))
 			&& holdTimer >= Conductor.stepCrochet * (0.0011 #if FLX_PITCH / (FlxG.sound.music != null ? FlxG.sound.music.pitch : 1) #end) * singDuration)
 		{
 			dance();

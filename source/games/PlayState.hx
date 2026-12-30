@@ -3570,13 +3570,15 @@ class PlayState extends MusicBeatState
 
 	function handleTauntKeys():Void
 	{
-		var number:Int = 0;
-		if (FlxG.keys.justPressed.ONE) number = 1;
-		else if (FlxG.keys.justPressed.TWO) number = 2;
-		else if (FlxG.keys.justPressed.THREE) number = 3;
-		else if (FlxG.keys.justPressed.FOUR) number = 4;
-		if (number > 0)
-			triggerTaunt(number);
+		for (number in 1...5)
+		{
+			var keys = ClientPrefs.keyBinds.get('taunt_' + number);
+			if (keys != null && FlxG.keys.anyJustPressed(keys))
+			{
+				triggerTaunt(number, ClientPrefs.data.playOpponent ? 'dad' : 'boyfriend');
+				break;
+			}
+		}
 	}
 
 	/**
@@ -3595,15 +3597,33 @@ class PlayState extends MusicBeatState
 
 	function triggerCharacterTaunt(char:Character, side:String, number:Int):Void
 	{
-		if (char == null || char.taunts == null || char.taunts.length < number)
-			return;
-
-		var anim:String = char.taunts[number - 1];
-		if (anim != null && anim.length > 0 && char.hasAnimation(anim))
+		if (char == null) return;
+		var slot = 'taunt' + number;
+		var configured = char.taunts != null && char.taunts.length >= number ? char.taunts[number - 1] : null;
+		for (anim in [configured, slot, 'hey', 'yeah'])
 		{
+			if (anim == null || anim.length == 0 || !char.hasAnimation(anim)) continue;
 			char.playAnim(anim, true);
 			char.specialAnim = true;
+			break;
 		}
+		#if (sys && MODS_ALLOWED)
+		if (char.multiplayerName != null && char.multiplayerName.length > 0)
+		{
+			var entry = MultiplayerCharacters.getSelectedEntry();
+			if (entry != null)
+			{
+				for (dir in ['', 'sounds/'])
+				{
+					var path = entry.folder + '/' + dir + slot + '.ogg';
+					if (!FileSystem.exists(path)) continue;
+					var sound = Paths.sound(path);
+					if (sound != null) FlxG.sound.play(sound);
+					break;
+				}
+			}
+		}
+		#end
 		callOnScripts('onTaunt', [number, side]);
 	}
 
