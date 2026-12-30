@@ -149,11 +149,6 @@ class Character extends FlxSprite
 			// missingText = new FlxText(0, 0, 300, 'ERROR:\n$character.json', 16);
 			// missingText.alignment = CENTER;
 		}
-		else
-		{
-			custom = path != Paths.getSharedPath(characterPath);
-			Custom = custom;
-		}
 
 		try
 		{
